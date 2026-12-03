@@ -2,7 +2,7 @@
   "name": "realtravel",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "start": "node app.js", "test": "node --test" },
+  "scripts": { "start": "node server.js", "test": "node --test" },
   "engines": { "node": "22.x" },
   "dependencies": { "express": "5.2.1" }
 }

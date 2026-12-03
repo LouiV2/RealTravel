@@ -1,7 +1,7 @@
-﻿const { once } = require('node:events');
+const { once } = require('node:events');
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
-const app = require('../app');
+const app = require('../server');
 
 let server;
 let base;
