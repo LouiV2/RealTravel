@@ -1,0 +1,252 @@
+const $ = selector => document.querySelector(selector);
+const escape = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const external = (url, label) => `<a class="outline" href="${escape(url)}" target="_blank" rel="noopener">${label}</a>`;
+const google = (query, category = 'search') =>
+  `https://www.google.com/${category}?q=${encodeURIComponent(query)}`;
+const maps = query => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+const keyFor = place => place.name.toLowerCase();
+let records;
+try {
+  records = new Map(JSON.parse(localStorage.getItem('realtravel-v1') || '[]'));
+} catch {
+  records = new Map();
+}
+
+function recordFor(place) {
+  return records.get(keyFor(place)) ?? { name: place.name, plans: [], reviews: [], treasures: [] };
+}
+
+function save(place, record) {
+  const next = new Map(records).set(keyFor(place), record);
+  localStorage.setItem('realtravel-v1', JSON.stringify([...next]));
+  records = next;
+}
+
+const results = $('#results');
+const journey = $('#journey');
+
+async function search(destination) {
+  const field = $('#destination');
+  const submit = $('#search button');
+  field.value = destination;
+  $('#search-error').textContent = '';
+  submit.disabled = true;
+  submit.textContent = 'Searching…';
+  try {
+    const response = await fetch('/api/destination', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destination })
+    });
+    const place = await response.json();
+    if (!response.ok) throw new Error(place.error);
+    showResult(place);
+  } catch (error) {
+    $('#search-error').textContent = error.message || 'Search is unavailable. Try again.';
+    field.focus();
+  } finally {
+    submit.disabled = false;
+    submit.textContent = 'Find my destination';
+  }
+}
+
+function showResult(place) {
+  const fullName = [place.name, place.country].filter(Boolean).join(', ');
+  results.hidden = false;
+  journey.hidden = true;
+  journey.replaceChildren();
+  results.innerHTML = `
+    <p class="eyebrow">${escape(place.country || 'DESTINATION')}</p>
+    <h2>${escape(place.name)}</h2>
+    <p>${escape(place.description || 'Compare travel options and build your itinerary.')}</p>
+    <div class="split">
+      <article class="card"><h3>Flights</h3>
+      ${place.flight ? `<p class="price">$ ${place.flight} USD</p><p>Sample round-trip budget · New York departure</p>` : '<p>Check current fares with your origin and dates.</p>'}
+      ${external(google('Flights to ' + fullName, 'travel/flights'), 'Compare flight prices')}</article>
+      <article class="card"><h3>Hotels & stays</h3>
+      ${place.stay ? `<p class="price">$ ${place.stay} USD</p><p>Sample nightly budget</p>` : '<p>Check current rates with your dates.</p>'}
+      ${external(google('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
+    </div>
+    <p class="actions" style="margin-top:1rem"><button id="plot">Plot the Journey</button></p>`;
+  const advisory = $('#country-advisory');
+  const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
+  advisory.href = place.country ? `${base}/${place.country.toLowerCase()}.html` : `${base}.html`;
+  advisory.textContent = place.country ? `${place.country} travel advisory` : 'Official travel advisories';
+  $('#plot').onclick = () => {
+    renderJourney(place);
+    journey.scrollIntoView();
+  };
+  results.scrollIntoView();
+}
+
+function renderJourney(place) {
+  const fullName = [place.name, place.country].filter(Boolean).join(', ');
+  const record = recordFor(place);
+  const photos = record.reviews.filter(review => review.photo);
+  journey.hidden = false;
+  journey.innerHTML = `
+    <p class="eyebrow">${escape(place.name.toUpperCase())}</p><h2>Plot the Journey</h2>
+    <div class="scrapbook">
+      ${place.image ? `<img src="${escape(place.image)}" alt="Featured destination photo">` : ''}
+      ${photos.map(review => `<img src="${escape(review.photo)}" alt="${escape(review.text.slice(0, 100))}">`).join('')}
+    </div>
+    <div class="split">
+      <div class="stack">
+        <article class="card"><h3>Get your bearings</h3>
+          <iframe title="Google Maps view of ${escape(place.name)}" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&amp;output=embed"></iframe>
+          ${external(maps(fullName), 'Open in Google Maps')}
+        </article>
+        <article class="card"><h3>Things to do</h3>
+          <label for="category">Category</label>
+          <select id="category">${['All', 'Attractions', 'Parks', 'Beaches', 'Activities', 'Food'].map(category => `<option>${category}</option>`).join('')}</select>
+          <div id="activities" class="stack"></div>
+        </article>
+        <article class="card stack">
+          <h3>Treasure finds</h3>
+          ${place.treasures.map(([title, note]) => `<div><strong>${escape(title)}</strong><p>${escape(note)}</p></div>`).join('')}
+          ${record.treasures.map(note => `<p>${escape(note)}</p>`).join('')}
+          <form id="treasure" class="stack"><label>Your local find<input name="note" maxlength="240" required></label><button>Save find</button></form>
+        </article>
+      </div>
+      <div class="stack">
+        <article class="card stack"><h3>My itinerary</h3>
+          ${record.plans.length ? `<ol>${record.plans.map((plan, index) => `<li><p>${escape(plan)} <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${escape(plan)}">Remove</button></p></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
+          <form id="stop" class="stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
+          <p>Saved privately on this device. Share a copy when you choose.</p>
+          ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
+          <p id="share-status" role="status" hidden></p>
+        </article>
+        <article class="card stack"><h3>Travel scrapbook</h3>
+          ${record.reviews.map(review => `<div><strong>${review.rating}/5 stars</strong><p>${escape(review.text)}</p></div>`).join('')}
+          <form id="review" class="stack">
+            <label>Rating<select name="rating" required><option value="">Choose 1–5 stars</option>${[5,4,3,2,1].map(rating => `<option value="${rating}">${rating} / 5</option>`).join('')}</select></label>
+            <label>Your experience<textarea name="text" maxlength="1000" required></textarea></label>
+            <label>Optional photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <button>Save review</button>
+          </form>
+        </article>
+      </div>
+    </div>`;
+
+  const commit = (patch, source) => {
+    try {
+      save(place, { ...recordFor(place), ...patch });
+      renderJourney(place);
+      (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
+    } catch {
+      alert('Your device is out of storage. Try saving a smaller photo.');
+    }
+  };
+  const appendPlan = plan => {
+    if (plan && !record.plans.includes(plan)) commit({ plans: [...record.plans, plan] }, '#stop input');
+  };
+  const updateActivities = () => {
+    const category = $('#category').value;
+    const list = place.activities.filter(([type]) => category === 'All' || type === category);
+    $('#activities').innerHTML = list.map(([type, name], index) => `<div class="actions"><span>${escape(name)} · ${escape(type)}</span><button class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button></div>`).join('') +
+      external(maps(`${category === 'All' ? 'things to do' : category} in ${fullName}`), 'Find more on Google Maps');
+    $('#activities').querySelectorAll('[data-add]').forEach(button => {
+      button.onclick = () => appendPlan(list[Number(button.dataset.add)][1]);
+    });
+  };
+  $('#category').onchange = updateActivities;
+  updateActivities();
+  journey.querySelectorAll('.remove').forEach(button => {
+    button.onclick = () => commit({ plans: record.plans.filter((_, index) => index !== Number(button.dataset.index)) }, '#stop input');
+  });
+  $('#stop').onsubmit = event => {
+    event.preventDefault();
+    appendPlan(event.currentTarget.elements.stop.value.trim());
+  };
+  $('#treasure').onsubmit = event => {
+    event.preventDefault();
+    const note = event.currentTarget.elements.note.value.trim();
+    if (note) commit({ treasures: [...record.treasures, note] }, '#treasure input');
+  };
+  $('#review').onsubmit = async event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const text = fields.get('text').trim();
+    const rating = Number(fields.get('rating'));
+    const file = fields.get('photo');
+    if (!text || rating < 1 || rating > 5) return;
+    if (file.size > 750000 || (file.size && !['image/jpeg','image/png','image/webp'].includes(file.type))) {
+      return alert('Choose a JPEG, PNG, or WebP photo under 750 KB.');
+    }
+    try {
+      const photo = file.size ? await readPhoto(file) : '';
+      commit({ reviews: [...recordFor(place).reviews, { text, rating, photo }] }, '#review select');
+    } catch {
+      alert('The photo could not be read.');
+    }
+  };
+  if ($('#share')) $('#share').onclick = async () => {
+    const link = new URL('/', location.origin);
+    const trip = { name: place.name, plans: record.plans };
+    if ($('#share-notes').checked) {
+      trip.reviews = record.reviews.map(({ text, rating }) => ({ text, rating }));
+      trip.treasures = record.treasures;
+    }
+    link.hash = new URLSearchParams({ trip: JSON.stringify(trip) });
+    const status = $('#share-status');
+    status.hidden = false;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      status.textContent = 'Itinerary link copied.';
+    } catch {
+      status.textContent = link.href;
+      status.style.overflowWrap = 'anywhere';
+    }
+  };
+}
+
+function readPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+$('#search').onsubmit = event => {
+  event.preventDefault();
+  search($('#destination').value);
+};
+document.querySelectorAll('[data-place]').forEach(button => {
+  button.onclick = () => search(button.dataset.place);
+});
+$('#profile-button').onclick = () => {
+  const trips = [...records.values()];
+  $('#saved').innerHTML = trips.length ? trips.map(trip => `<article class="card"><h3>${escape(trip.name)}</h3><p>${trip.plans.length} stops · ${trip.reviews.length} reviews · ${trip.treasures.length} finds</p><button class="outline" data-open="${escape(trip.name)}">Open trip</button></article>`).join('') : '<p>Your saved trips will appear here.</p>';
+  $('#saved').querySelectorAll('[data-open]').forEach(button => {
+    button.onclick = async () => {
+      $('#profile').close();
+      await search(button.dataset.open);
+      $('#plot')?.click();
+    };
+  });
+  $('#profile').showModal();
+};
+
+const shared = new URLSearchParams(location.hash.slice(1)).get('trip');
+if (shared) {
+  try {
+    const trip = JSON.parse(shared);
+    if (typeof trip.name === 'string' && Array.isArray(trip.plans) && trip.plans.every(plan => typeof plan === 'string')) {
+      const section = document.createElement('section');
+      section.className = 'section';
+      const reviews = Array.isArray(trip.reviews) ? trip.reviews.filter(review =>
+        typeof review?.text === 'string' && Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5
+      ) : [];
+      const treasures = Array.isArray(trip.treasures) ? trip.treasures.filter(note => typeof note === 'string') : [];
+      section.innerHTML = `<article class="card"><p class="eyebrow">SHARED ITINERARY</p><h2>${escape(trip.name)}</h2><ol>${trip.plans.map(plan => `<li>${escape(plan)}</li>`).join('')}</ol>${reviews.length ? '<h3>Travel reviews</h3>' : ''}${reviews.map(review => `<p><strong>${review.rating}/5</strong> ${escape(review.text)}</p>`).join('')}${treasures.length ? '<h3>Treasure finds</h3>' : ''}${treasures.map(note => `<p>${escape(note)}</p>`).join('')}</article>`;
+      results.before(section);
+      section.scrollIntoView();
+    }
+  } catch {
+    $('#search-error').textContent = 'This itinerary link could not be read.';
+  }
+}

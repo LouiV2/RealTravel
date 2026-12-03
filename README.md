@@ -1,2 +1,24 @@
 # RealTravel
-Travel Web Application
+
+RealTravel is a destination field guide and itinerary planner built with HTML, CSS, JavaScript, and Express.
+
+## Run locally
+
+Use Node.js 22, then run:
+
+```sh
+npm ci
+npm start
+```
+
+Open http://localhost:3000. Run `npm test` for the HTTP integration tests.
+
+## Deploy to Vercel
+
+Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main` as the production branch. Keep Git integration enabled for production deploys on main pushes and preview deploys for other branches. Ensure the production deployment is publicly accessible in Deployment Protection settings.
+
+## Data and privacy
+
+Chiang Mai, Beijing, and Krabi include sample USD budgets and editorial suggestions. Use the provider links for current flight and lodging prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
+
+My Trips uses browser storage for itineraries, reviews, photos, and treasure finds. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews and finds can be included in the link. Photos remain on the device.

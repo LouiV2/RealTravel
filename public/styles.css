@@ -1,0 +1,54 @@
+﻿:root{--ink:#20342e;--muted:#52665e;--paper:#faf9f4;--green:#1f5545;--lime:#d8f079;--line:#dce3d8;font-family:"DM Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);scroll-behavior:smooth}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+a{color:inherit}
+button,input,select,textarea{font:inherit}
+button,.button,.outline{display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:8px;background:var(--green);color:white;padding:.65rem 1rem;cursor:pointer;text-decoration:none;font-weight:700;min-height:44px}
+.outline{background:transparent;border-color:currentColor;color:inherit}
+button:hover,.button:hover,.outline:hover{filter:brightness(.86)}
+:focus-visible{outline:3px solid #688815;outline-offset:3px}
+.top,footer,.section{width:min(1160px,calc(100% - 48px));margin-inline:auto}
+.top,footer,.dialog-heading,.actions,.advisory{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.top{min-height:76px}
+.brand{font:700 1.55rem "Playfair Display",Georgia,serif;text-decoration:none;white-space:nowrap}
+nav{display:flex;align-items:center;gap:1.35rem;flex-wrap:wrap}
+nav a{text-decoration:none;font-weight:600}
+.hero{margin:auto;width:min(1380px,calc(100% - 32px));border-radius:22px;min-height:470px;display:grid;place-items:center;text-align:center;color:white;background:linear-gradient(115deg,#0b2824d6,#102b2670),url("https://images.unsplash.com/photo-1528181304800-259b08848526?auto=format&fit=crop&w=1800&q=86") center 52%/cover,#245548;padding:3rem 1.25rem}
+.hero-content{width:min(100%,660px)}
+.eyebrow{font-size:.875rem;letter-spacing:.13em;font-weight:800;margin:0 0 .6rem;color:#446552}
+.hero .eyebrow{color:var(--lime)}
+h1,h2,h3,p{margin-top:0}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.12}
+h1{font-size:clamp(4rem,11vw,8rem);margin-bottom:1rem}
+h2{font-size:clamp(1.9rem,5vw,3.05rem);margin-bottom:1.15rem}
+h3{font-size:1.4rem;margin-bottom:.55rem}
+.hero p:not(.eyebrow){font-size:1.1rem}
+#search{display:flex;gap:.5rem;background:white;padding:.45rem;border-radius:12px;margin:1.65rem auto 0}
+#search input{border:0;flex:1;min-width:0}
+#search button{background:var(--lime);color:#253516}
+#search-error{color:#fff3bb;margin:.75rem 0 0}
+#search-error:empty{display:none}
+input,select,textarea{padding:.6rem .75rem;border:1px solid #a5b4aa;border-radius:7px;color:var(--ink);background:#fff;max-width:100%}
+textarea{min-height:95px;resize:vertical}
+.section{padding:2.25rem 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.destination{background:linear-gradient(transparent,#091d17dc),var(--photo) center/cover,#376150;color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:end;text-align:left;min-height:215px;padding:1.25rem;border-radius:14px}
+.destination strong{font:700 2rem "Playfair Display",Georgia,serif}
+.destination span{font-size:.875rem;letter-spacing:.12em}
+.card,.advisory,dialog{border:1px solid var(--line);background:#fff;padding:1.25rem;border-radius:14px}
+.advisory{background:#e8efe1}
+.advisory p:last-child,.card p:last-child{margin-bottom:0}
+.price{font-size:1.55rem;font-weight:800;margin-bottom:.5rem}
+.stack{display:grid;gap:.9rem}
+.stack label{display:grid;gap:.3rem}
+.split{display:grid;grid-template-columns:1.2fr 1fr;gap:1rem}
+.scrapbook{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem}
+.scrapbook img{width:min(100%,220px);height:145px;object-fit:cover;border:6px solid white;border-radius:6px;box-shadow:0 2px 8px #23352d30}
+iframe{width:100%;height:260px;border:0;border-radius:8px;margin:.5rem 0}
+footer{padding:1.5rem 0;border-top:1px solid var(--line);color:var(--muted)}
+dialog{width:min(620px,calc(100% - 32px));max-height:85vh;color:var(--ink)}
+dialog::backdrop{background:#102620ae}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:700px){.grid,.split{grid-template-columns:1fr}.top,footer,.section{width:calc(100% - 32px)}.hero{min-height:390px}.destination{min-height:175px}.top{padding-block:.65rem}nav{gap:.65rem}}
+@media(max-width:430px){#search{flex-direction:column}#search input{min-height:44px}.top{gap:.5rem}nav{font-size:.9rem}}

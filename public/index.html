@@ -1,0 +1,50 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore destinations, discover local finds, and plan your next trip.">
+  <title>RealTravel | Your next journey</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/travel.js" defer></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">◈ RealTravel</a><nav aria-label="Main"><a href="#discover">Explore</a><a href="#advisory">Advisories</a><button class="outline" id="profile-button">My trips</button></nav></header>
+  <main>
+    <section class="hero" aria-labelledby="where">
+      <div class="hero-content">
+        <p class="eyebrow">THE INDEPENDENT TRAVEL FIELD GUIDE</p>
+        <h1 id="where">Where to?</h1>
+        <p>Find the price of getting there and the places worth going once you arrive.</p>
+        <form id="search" novalidate>
+          <label class="sr" for="destination">Destination</label>
+          <input id="destination" name="destination" placeholder="Try Chiang Mai, Beijing, or Krabi" autocomplete="off" required>
+          <button>Find my destination</button>
+        </form>
+        <p id="search-error" role="alert"></p>
+      </div>
+    </section>
+    <section id="results" class="section" hidden aria-live="polite"></section>
+    <section id="journey" class="section" hidden></section>
+    <section id="discover" class="section">
+      <p class="eyebrow">PICK A STARTING POINT</p>
+      <h2>Find your next adventure</h2>
+      <div class="grid">
+        <button class="destination" data-place="Chiang Mai" style="--photo:url('https://images.unsplash.com/photo-1528181304800-259b08848526?auto=format&fit=crop&w=750&q=80')"><span>THAILAND</span><strong>Chiang Mai</strong></button>
+        <button class="destination" data-place="Beijing" style="--photo:url('https://images.unsplash.com/photo-1547981609-4b6bfe67ca0b?auto=format&fit=crop&w=750&q=80')"><span>CHINA</span><strong>Beijing</strong></button>
+        <button class="destination" data-place="Krabi" style="--photo:url('https://images.unsplash.com/photo-1506665531195-3566af2b4dfa?auto=format&fit=crop&w=750&q=80')"><span>THAILAND</span><strong>Krabi</strong></button>
+      </div>
+    </section>
+    <section id="advisory" class="section">
+      <div class="advisory">
+        <div><p class="eyebrow">BEFORE YOU GO</p><h2>Travel advisories</h2><p>Check current security, civil unrest, and natural disaster alerts before departure.</p></div>
+        <div class="actions"><a class="outline" id="country-advisory" href="https://travel.state.gov/en/international-travel/travel-advisories.html" target="_blank" rel="noopener">Official travel advisories</a><a class="outline" href="https://www.gdacs.org/" target="_blank" rel="noopener">Global disaster alerts</a></div>
+      </div>
+    </section>
+  </main>
+  <footer><a class="brand" href="/">◈ RealTravel</a><span>Research, plan, and keep a record of your travels.</span></footer>
+  <dialog id="profile"><div class="dialog-heading"><h2>My trips</h2><form method="dialog"><button class="outline">Close</button></form></div><div id="saved"></div></dialog>
+</body>
+</html>

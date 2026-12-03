@@ -1,0 +1,59 @@
+﻿const { once } = require('node:events');
+const assert = require('node:assert/strict');
+const { before, after, test } = require('node:test');
+const app = require('../app');
+
+let server;
+let base;
+
+before(async () => {
+  server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  base = 'http://127.0.0.1:' + server.address().port;
+});
+
+after(() => {
+  server?.close();
+});
+
+function search(body) {
+  return fetch(base + '/api/destination', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body
+  });
+}
+
+test('serves the search interface and its assets', async () => {
+  const response = await fetch(base);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Where to\?/);
+  for (const asset of ['/travel.js', '/styles.css']) {
+    assert.equal((await fetch(base + asset)).status, 200);
+  }
+});
+
+test('returns destination data and supports other destinations', async () => {
+  const featured = await search(JSON.stringify({ destination: ' Chiang Mai ' }));
+  assert.equal(featured.status, 200);
+  assert.equal((await featured.json()).country, 'Thailand');
+  const other = await search(JSON.stringify({ destination: 'São Paulo' }));
+  assert.equal(other.status, 200);
+  assert.equal((await other.json()).name, 'São Paulo');
+});
+
+test('returns error messages for empty, malformed, and oversized input', async () => {
+  for (const [body, status] of [
+    ['', 400],
+    ['{"destination":"   "}', 400],
+    ['{"destination":false}', 400],
+    ['{"destination":"<div>"}', 400],
+    ['{"destination":', 400],
+    [JSON.stringify({ destination: 'a'.repeat(81) }), 413],
+    [JSON.stringify({ destination: 'a'.repeat(2048) }), 413]
+  ]) {
+    const response = await search(body);
+    assert.equal(response.status, status);
+    assert.ok((await response.json()).error);
+  }
+});
