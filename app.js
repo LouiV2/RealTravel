@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const path = require('node:path');
 const { destinations } = require('./destinations');
 
@@ -24,6 +24,7 @@ app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   res.json(destination ?? { name, country: '', activities: [], treasures: [] });
 });
 
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') {
