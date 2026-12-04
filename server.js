@@ -5,6 +5,10 @@ const { destinations } = require('./destinations');
 const app = express();
 app.disable('x-powered-by');
 
+app.get('/api/hello', (req, res) => {
+  res.json({ message: 'Hello from the server' });
+});
+
 app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   const query = req.body?.destination;
   if (typeof query !== 'string' || !query.trim()) {
