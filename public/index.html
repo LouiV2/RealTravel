@@ -9,12 +9,15 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <script src="/travel.js" defer></script>
+  <script src="/hero-carousel.js" defer></script>
   <script src="/hello.js" defer></script>
 </head>
 <body>
   <header class="top"><a class="brand" href="/">◈ RealTravel</a><nav aria-label="Main"><a href="#discover">Explore</a><a href="#advisory">Advisories</a><button class="outline" id="profile-button">My trips</button></nav></header>
   <main>
     <section class="hero" aria-labelledby="where">
+      <img class="hero-photo is-active" id="hero-photo-a" src="https://images.unsplash.com/photo-1528181304800-259b08848526?auto=format&amp;fit=crop&amp;w=1800&amp;q=86" alt="" aria-hidden="true">
+      <img class="hero-photo" id="hero-photo-b" alt="" aria-hidden="true">
       <div class="hero-content">
         <p class="eyebrow">THE INDEPENDENT TRAVEL FIELD GUIDE</p>
         <h1 id="where">RealTravel</h1>
@@ -25,6 +28,16 @@
           <button>Find my destination</button>
         </form>
         <p id="search-error" role="alert"></p>
+      </div>
+      <div class="hero-photo-meta" aria-label="Destination photo attribution">
+        <div class="hero-photo-info">
+          <span id="hero-photo-location">Featured destination</span>
+          <span id="hero-photo-author-wrap" hidden>Photo by <span id="hero-photo-author"></span></span>
+          <a id="hero-photo-source" target="_blank" rel="noopener noreferrer" hidden>Image source</a>
+          <a id="hero-photo-license" target="_blank" rel="noopener noreferrer" hidden></a>
+          <span id="hero-photo-status" role="status" hidden></span>
+        </div>
+        <button id="hero-photo-toggle" type="button" aria-pressed="false" hidden>Pause slideshow</button>
       </div>
     </section>
     <section id="results" class="section" hidden aria-live="polite"></section>

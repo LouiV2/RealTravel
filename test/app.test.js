@@ -27,8 +27,10 @@ function search(body) {
 test('serves the search interface and its assets', async () => {
   const response = await fetch(base);
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /<h1 id="where">RealTravel<\/h1>/);
-  for (const asset of ['/travel.js', '/styles.css']) {
+  const html = await response.text();
+  assert.match(html, /<h1 id="where">RealTravel<\/h1>/);
+  assert.match(html, /id="hero-photo-toggle"/);
+  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js']) {
     assert.equal((await fetch(base + asset)).status, 200);
   }
 });
