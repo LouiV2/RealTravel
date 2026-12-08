@@ -33,6 +33,12 @@ test('serves the search interface and its assets', async () => {
   }
 });
 
+test('returns the server greeting', async () => {
+  const response = await fetch(base + '/api/hello');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { message: 'Hello from the server' });
+});
+
 test('returns destination data and supports other destinations', async () => {
   const featured = await search(JSON.stringify({ destination: ' Chiang Mai ' }));
   assert.equal(featured.status, 200);
