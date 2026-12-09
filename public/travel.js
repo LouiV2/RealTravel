@@ -55,6 +55,9 @@ async function search(destination) {
 
 function showResult(place) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
+  const topReviews = [...recordFor(place).reviews]
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 3);
   results.hidden = false;
   reviews.hidden = true;
   reviews.replaceChildren();
@@ -72,6 +75,15 @@ function showResult(place) {
       ${place.stay ? `<p class="price">$ ${place.stay} USD</p><p>Sample nightly budget</p>` : '<p>Check current rates with your dates.</p>'}
       ${external(google('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
     </div>
+    <article class="card review-preview" aria-labelledby="review-preview-heading">
+      <h3 id="review-preview-heading">Top-rated traveler reviews</h3>
+      <p class="review-preview-note">${topReviews.length ? 'Highest-rated reviews saved in this browser.' : 'No traveler reviews have been saved in this browser yet.'}</p>
+      ${topReviews.length ? topReviews.map(review => `
+        <blockquote class="review-preview-item">
+          <strong>${review.rating}/5 stars</strong>
+          <p>${escape(review.text)}</p>
+        </blockquote>`).join('') : '<p>Been there? Share your experience to help other travelers.</p>'}
+    </article>
     <p class="actions" style="margin-top:1rem"><button id="plot">Plot the Journey</button><button id="review-action" class="outline">Been here? Write a review</button></p>`;
   const advisory = $('#country-advisory');
   const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
