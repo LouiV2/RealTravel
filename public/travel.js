@@ -25,6 +25,7 @@ function save(place, record) {
 }
 
 const results = $('#results');
+const reviews = $('#reviews');
 const journey = $('#journey');
 
 async function search(destination) {
@@ -55,6 +56,8 @@ async function search(destination) {
 function showResult(place) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   results.hidden = false;
+  reviews.hidden = true;
+  reviews.replaceChildren();
   journey.hidden = true;
   journey.replaceChildren();
   results.innerHTML = `
@@ -69,7 +72,7 @@ function showResult(place) {
       ${place.stay ? `<p class="price">$ ${place.stay} USD</p><p>Sample nightly budget</p>` : '<p>Check current rates with your dates.</p>'}
       ${external(google('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
     </div>
-    <p class="actions" style="margin-top:1rem"><button id="plot">Plot the Journey</button></p>`;
+    <p class="actions" style="margin-top:1rem"><button id="plot">Plot the Journey</button><button id="review-action" class="outline">Been here? Write a review</button></p>`;
   const advisory = $('#country-advisory');
   const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
   advisory.href = place.country ? `${base}/${place.country.toLowerCase()}.html` : `${base}.html`;
@@ -78,20 +81,76 @@ function showResult(place) {
     renderJourney(place);
     journey.scrollIntoView();
   };
+  $('#review-action').onclick = () => {
+    renderReviews(place);
+    reviews.scrollIntoView();
+  };
   results.scrollIntoView();
+}
+
+function renderReviews(place) {
+  const record = recordFor(place);
+  const photos = record.reviews.filter(review => review.photo);
+  reviews.hidden = false;
+  reviews.innerHTML = `
+    <p class="eyebrow">${escape(place.name.toUpperCase())}</p>
+    <h2>Been here? Share your experience</h2>
+    <div class="scrapbook">
+      ${photos.map(review => `<img src="${escape(review.photo)}" alt="${escape(review.text.slice(0, 100))}">`).join('')}
+    </div>
+    <div class="split">
+      <article class="card stack">
+        <h3>Traveler reviews</h3>
+        ${record.reviews.length ? record.reviews.map(review => `<div><strong>${review.rating}/5 stars</strong><p>${escape(review.text)}</p></div>`).join('') : '<p>No reviews yet. If you have visited, be the first to share your experience.</p>'}
+      </article>
+      <article class="card stack">
+        <h3>Write a review</h3>
+        <form id="review" class="stack">
+          <label>Rating<select name="rating" required><option value="">Choose 1–5 stars</option>${[5,4,3,2,1].map(rating => `<option value="${rating}">${rating} / 5</option>`).join('')}</select></label>
+          <label>Your experience<textarea name="text" maxlength="1000" required></textarea></label>
+          <label>Optional photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <button>Save review</button>
+        </form>
+      </article>
+    </div>`;
+
+  $('#review').onsubmit = async event => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const text = fields.get('text').trim();
+    const rating = Number(fields.get('rating'));
+    const file = fields.get('photo');
+    if (!text || rating < 1 || rating > 5) return;
+    if (file.size > 750000 || (file.size && !['image/jpeg','image/png','image/webp'].includes(file.type))) {
+      return alert('Choose a JPEG, PNG, or WebP photo under 750 KB.');
+    }
+    let photo = '';
+    try {
+      photo = file.size ? await readPhoto(file) : '';
+    } catch {
+      return alert('The photo could not be read.');
+    }
+
+    const currentRecord = recordFor(place);
+    try {
+      save(place, { ...currentRecord, reviews: [...currentRecord.reviews, { text, rating, photo }] });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+        return alert('Your device is out of storage. Try saving a smaller photo.');
+      }
+      throw error;
+    }
+    renderReviews(place);
+    $('#review select').focus({ preventScroll: true });
+  };
 }
 
 function renderJourney(place) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
-  const photos = record.reviews.filter(review => review.photo);
   journey.hidden = false;
   journey.innerHTML = `
     <p class="eyebrow">${escape(place.name.toUpperCase())}</p><h2>Plot the Journey</h2>
-    <div class="scrapbook">
-      ${place.image ? `<img src="${escape(place.image)}" alt="Featured destination photo">` : ''}
-      ${photos.map(review => `<img src="${escape(review.photo)}" alt="${escape(review.text.slice(0, 100))}">`).join('')}
-    </div>
     <div class="split">
       <div class="stack">
         <article class="card"><h3>Get your bearings</h3>
@@ -117,15 +176,6 @@ function renderJourney(place) {
           <p>Saved privately on this device. Share a copy when you choose.</p>
           ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
           <p id="share-status" role="status" hidden></p>
-        </article>
-        <article class="card stack"><h3>Travel scrapbook</h3>
-          ${record.reviews.map(review => `<div><strong>${review.rating}/5 stars</strong><p>${escape(review.text)}</p></div>`).join('')}
-          <form id="review" class="stack">
-            <label>Rating<select name="rating" required><option value="">Choose 1–5 stars</option>${[5,4,3,2,1].map(rating => `<option value="${rating}">${rating} / 5</option>`).join('')}</select></label>
-            <label>Your experience<textarea name="text" maxlength="1000" required></textarea></label>
-            <label>Optional photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-            <button>Save review</button>
-          </form>
         </article>
       </div>
     </div>`;
@@ -164,23 +214,6 @@ function renderJourney(place) {
     event.preventDefault();
     const note = event.currentTarget.elements.note.value.trim();
     if (note) commit({ treasures: [...record.treasures, note] }, '#treasure input');
-  };
-  $('#review').onsubmit = async event => {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    const text = fields.get('text').trim();
-    const rating = Number(fields.get('rating'));
-    const file = fields.get('photo');
-    if (!text || rating < 1 || rating > 5) return;
-    if (file.size > 750000 || (file.size && !['image/jpeg','image/png','image/webp'].includes(file.type))) {
-      return alert('Choose a JPEG, PNG, or WebP photo under 750 KB.');
-    }
-    try {
-      const photo = file.size ? await readPhoto(file) : '';
-      commit({ reviews: [...recordFor(place).reviews, { text, rating, photo }] }, '#review select');
-    } catch {
-      alert('The photo could not be read.');
-    }
   };
   if ($('#share')) $('#share').onclick = async () => {
     const link = new URL('/', location.origin);
