@@ -29,6 +29,7 @@ test('serves the search interface and its assets', async () => {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /<h1 id="where">RealTravel<\/h1>/);
+  assert.equal((html.match(/class="destination"/g) || []).length, 6);
   assert.match(html, /id="hero-photo-toggle"/);
   for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js']) {
     assert.equal((await fetch(base + asset)).status, 200);
