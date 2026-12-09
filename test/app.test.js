@@ -31,9 +31,10 @@ test('serves the search interface and its assets', async () => {
   assert.match(html, /<h1 id="where">RealTravel<\/h1>/);
   assert.equal((html.match(/class="destination"/g) || []).length, 6);
   assert.match(html, /id="hero-photo-toggle"/);
-  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js']) {
+  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js', '/external-window.js']) {
     assert.equal((await fetch(base + asset)).status, 200);
   }
+  assert.match(html, /id="external-link-window"/);
 });
 
 test('returns the server greeting', async () => {

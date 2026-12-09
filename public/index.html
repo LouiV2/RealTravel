@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
   <script src="/travel.js" defer></script>
+  <script src="/external-window.js" defer></script>
   <script src="/hero-carousel.js" defer></script>
   <script src="/hello.js" defer></script>
 </head>
@@ -64,5 +65,11 @@
   </main>
   <footer><a class="brand" href="/">◈ RealTravel</a><span>Research, plan, and keep a record of your travels.</span><span id="server-message" role="status"></span></footer>
   <dialog id="profile"><div class="dialog-heading"><h2>My trips</h2><form method="dialog"><button class="outline">Close</button></form></div><div id="saved"></div></dialog>
+  <dialog id="external-link-window" class="external-window" aria-labelledby="external-window-title">
+    <div class="dialog-heading"><h2 id="external-window-title">External page</h2><form method="dialog"><button class="outline">Close</button></form></div>
+    <p>Some websites block in-app previews. If the page does not load here, open it in a new tab.</p>
+    <iframe id="external-window-frame" title="External page preview" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <a id="external-window-fallback" class="outline" target="_blank" rel="noopener noreferrer">Open in new tab</a>
+  </dialog>
 </body>
 </html>
