@@ -24,3 +24,5 @@ Chiang Mai, Beijing, and Krabi include sample USD budgets and editorial suggesti
 My Trips uses browser storage for itineraries, reviews, photos, and treasure finds. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews and finds can be included in the link. Photos remain on the device.
 
 The home-page slideshow loads destination photos from Wikimedia Commons without an API key. Photo credits and available license information are linked beside the slideshow.
+
+Embedded Google Street View requires a Google Maps Embed API key set as `GOOGLE_MAPS_EMBED_API_KEY` in the server environment (including Vercel project environment variables). Restrict the browser key to your app's HTTP referrers and to the Maps Embed API; the key is sent to the browser to load the embedded panorama. Without a key, the app keeps the regular map available and shows a Google Maps link instead.

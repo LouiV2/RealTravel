@@ -9,6 +9,10 @@ app.get('/api/hello', (req, res) => {
   res.json({ message: 'Hello from the server' });
 });
 
+app.get('/api/config', (req, res) => {
+  res.json({ googleMapsEmbedApiKey: process.env.GOOGLE_MAPS_EMBED_API_KEY || '' });
+});
+
 app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   const query = req.body?.destination;
   if (typeof query !== 'string' || !query.trim()) {

@@ -157,6 +157,39 @@ function renderReviews(place) {
   };
 }
 
+async function loadStreetView(place) {
+  const fullName = [place.name, place.country].filter(Boolean).join(', ');
+  const panel = $('#street-view');
+
+  try {
+    const response = await fetch('/api/config');
+    if (!response.ok) throw new Error(`Street View settings returned ${response.status}.`);
+    const config = await response.json();
+    if (typeof config.googleMapsEmbedApiKey !== 'string') {
+      throw new Error('Street View settings are invalid.');
+    }
+
+    if (!config.googleMapsEmbedApiKey) {
+      panel.innerHTML = `<p>Embedded Street View needs a restricted Google Maps Embed API key configured on the server.</p>
+        ${external(maps(fullName), 'Find this destination in Google Maps')}`;
+      return;
+    }
+
+    const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
+    streetViewUrl.searchParams.set('key', config.googleMapsEmbedApiKey);
+    streetViewUrl.searchParams.set('location', fullName);
+    streetViewUrl.searchParams.set('heading', '0');
+    streetViewUrl.searchParams.set('pitch', '0');
+    streetViewUrl.searchParams.set('fov', '90');
+    panel.innerHTML = `<iframe title="Google Street View of ${escape(fullName)}" loading="lazy" src="${escape(streetViewUrl.href)}"></iframe>
+      <p>If Street View imagery is unavailable here, try the destination in Google Maps.</p>
+      ${external(maps(fullName), 'Open in Google Maps')}`;
+  } catch (error) {
+    panel.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>
+      ${external(maps(fullName), 'Find this destination in Google Maps')}`;
+  }
+}
+
 function renderJourney(place) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
@@ -168,6 +201,9 @@ function renderJourney(place) {
         <article class="card"><h3>Get your bearings</h3>
           <iframe title="Google Maps view of ${escape(place.name)}" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&amp;output=embed"></iframe>
           ${external(maps(fullName), 'Open in Google Maps')}
+        </article>
+        <article class="card stack"><h3>Google Street View</h3>
+          <div id="street-view"><p role="status">Loading Street View…</p></div>
         </article>
         <article class="card"><h3>Things to do</h3>
           <label for="category">Category</label>
@@ -191,6 +227,7 @@ function renderJourney(place) {
         </article>
       </div>
     </div>`;
+  loadStreetView(place);
 
   const commit = (patch, source) => {
     try {

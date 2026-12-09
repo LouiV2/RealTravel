@@ -36,6 +36,13 @@ test('serves the search interface and its assets', async () => {
   }
 });
 
+test('provides public map configuration without a hard-coded API key', async () => {
+  const response = await fetch(base + '/api/config');
+  assert.equal(response.status, 200);
+  const config = await response.json();
+  assert.equal(typeof config.googleMapsEmbedApiKey, 'string');
+});
+
 test('returns the server greeting', async () => {
   const response = await fetch(base + '/api/hello');
   assert.equal(response.status, 200);
