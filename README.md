@@ -19,7 +19,7 @@ Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main
 
 ## Data and privacy
 
-Chiang Mai, Beijing, and Krabi include sample USD budgets and editorial suggestions. Use the provider links for current flight and lodging prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
+All six featured destinations include sample USD budgets and six additional flight and lodging examples in each category. These are illustrative budgets. Use the provider links for current prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
 
 My Trips uses browser storage for itineraries, reviews, photos, and treasure finds. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews and finds can be included in the link. Photos remain on the device.
 

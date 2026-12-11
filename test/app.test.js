@@ -58,6 +58,23 @@ test('returns destination data and supports other destinations', async () => {
   assert.equal((await other.json()).name, 'São Paulo');
 });
 
+test('provides six additional flight and stay prices for each featured destination', async () => {
+  const html = await (await fetch(base)).text();
+  const featuredNames = [...html.matchAll(/data-place="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(featuredNames.length, 6);
+
+  for (const name of featuredNames) {
+    const response = await search(JSON.stringify({ destination: name.toUpperCase() }));
+    assert.equal(response.status, 200);
+    const place = await response.json();
+    assert.equal(place.name, name);
+    for (const examples of [place.flightExamples, place.stayExamples]) {
+      assert.equal(new Set(examples).size, 6);
+      assert.ok(examples.every(price => Number.isFinite(price) && price > 0));
+    }
+  }
+});
+
 test('returns error messages for empty, malformed, and oversized input', async () => {
   for (const [body, status] of [
     ['', 400],

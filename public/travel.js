@@ -196,6 +196,31 @@ const results = $('#results');
 const reviews = $('#reviews');
 const journey = $('#journey');
 
+const flightOptions = [
+  'Economy sale fare', 'Economy in low season', 'Standard economy',
+  'Economy in peak season', 'Flexible economy', 'Premium economy'
+];
+const stayOptions = [
+  'Hostel dorm bed', 'Budget private room', 'Standard hotel',
+  'Apartment rental', 'Boutique hotel', 'Upscale hotel'
+];
+const usd = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 0
+});
+
+function priceExamples(amount, examples, options, basis, fallback) {
+  if (!examples?.length) return `<p>${fallback}</p>`;
+  return `
+    <p class="price">${usd.format(amount)} USD</p>
+    <p class="price-note">Sample budget. ${basis}</p>
+    <details class="price-examples">
+      <summary>See ${examples.length} more sample prices</summary>
+      <dl>${examples.map((price, index) => `
+        <div><dt>${options[index]}</dt><dd>${usd.format(price)}</dd></div>
+      `).join('')}</dl>
+    </details>`;
+}
+
 async function search(destination) {
   const field = $('#destination');
   const submit = $('#search button');
@@ -237,10 +262,10 @@ function showResult(place) {
     <p>${escape(place.description || 'Compare travel options and build your itinerary.')}</p>
     <div class="split">
       <article class="card"><h3>Flights</h3>
-      ${place.flight ? `<p class="price">$ ${place.flight} USD</p><p>Sample round-trip budget · New York departure</p>` : '<p>Check current fares with your origin and dates.</p>'}
+      ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Check current fares with your origin and dates.')}
       ${external(googleSearchUrl('Flights to ' + fullName, 'travel/flights'), 'Compare flight prices')}</article>
       <article class="card"><h3>Hotels & stays</h3>
-      ${place.stay ? `<p class="price">$ ${place.stay} USD</p><p>Sample nightly budget</p>` : '<p>Check current rates with your dates.</p>'}
+      ${priceExamples(place.stay, place.stayExamples, stayOptions, 'Per night in USD, per room or dorm bed.', 'Check current rates with your dates.')}
       ${external(googleSearchUrl('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
     </div>
     <article class="card review-preview" aria-labelledby="review-preview-heading">
@@ -255,7 +280,7 @@ function showResult(place) {
     <p class="actions" style="margin-top:1rem"><button id="plot">Plot the Journey</button><button id="review-action" class="outline">Been here? Write a review</button></p>`;
   const advisory = $('#country-advisory');
   const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
-  advisory.href = place.country ? `${base}/${place.country.toLowerCase()}.html` : `${base}.html`;
+  advisory.href = place.country ? `${base}/${place.country.toLowerCase().replaceAll(' ', '-')}.html` : `${base}.html`;
   advisory.textContent = place.country ? `${place.country} travel advisory` : 'Official travel advisories';
   $('#plot').onclick = () => {
     renderJourney(place);
