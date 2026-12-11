@@ -31,7 +31,8 @@ test('serves the search interface and its assets', async () => {
   assert.match(html, /<h1 id="where">RealTravel<\/h1>/);
   assert.equal((html.match(/class="destination"/g) || []).length, 6);
   assert.match(html, /id="hero-photo-toggle"/);
-  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js']) {
+  assert.match(html, /id="advisory-ticker-list"/);
+  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js', '/advisory-ticker.js']) {
     assert.equal((await fetch(base + asset)).status, 200);
   }
 });
@@ -47,6 +48,34 @@ test('returns the server greeting', async () => {
   const response = await fetch(base + '/api/hello');
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { message: 'Hello from the server' });
+});
+
+test('recovers from feed errors and returns official advisories newest first', async t => {
+  const originalFetch = globalThis.fetch;
+  let feedRequests = 0;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url !== 'https://data.international.gc.ca/travel-voyage/index-alpha-eng.json') {
+      return originalFetch(url, options);
+    }
+    if (++feedRequests === 1) return Promise.resolve(new Response(null, { status: 503 }));
+    const entries = ['France', 'Japan'].map((name, index) => ({
+      'has-content': 1,
+      'date-published': { asp: `2026-12-01T1${index}:00:00-05:00` },
+      eng: { name, 'advisory-text': 'Exercise normal precautions', 'url-slug': name.toLowerCase() }
+    }));
+    return Promise.resolve(Response.json({ data: { ...entries, invalid: {} } }));
+  });
+
+  const url = base + '/api/advisories';
+  assert.equal((await fetch(url)).status, 503);
+  for (let i = 0; i < 2; i += 1) {
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    const { advisories } = await response.json();
+    assert.deepEqual(advisories.map(advisory => advisory.name), ['Japan', 'France']);
+    assert.equal(advisories[0].url, 'https://travel.gc.ca/destinations/japan');
+  }
+  assert.equal(feedRequests, 2);
 });
 
 test('returns destination data and supports other destinations', async () => {

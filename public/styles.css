@@ -38,6 +38,15 @@ textarea{min-height:95px;resize:vertical}
 .destination span{font-size:.875rem;letter-spacing:.12em}
 .card,.advisory,dialog{border:1px solid var(--line);background:#fff;padding:1.25rem;border-radius:14px}
 .advisory{background:#e8efe1}
+.advisory-ticker{background:#e8efe1;border-block:1px solid var(--line);margin-bottom:2.25rem}
+.advisory-ticker-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;padding:1rem max(1rem,calc((100% - 1160px) / 2))}
+.advisory-ticker-header h3{margin-bottom:.25rem}
+.advisory-ticker-header a,.advisory-ticker time{font-size:.875rem;color:var(--muted)}
+#advisory-ticker-status{padding:0 max(1rem,calc((100% - 1160px) / 2));margin-bottom:1rem}
+.advisory-ticker-list{display:flex;overflow-x:auto;list-style:none;margin:0;padding:.25rem max(1rem,calc((100% - 1160px) / 2)) 1rem;gap:.75rem}
+.advisory-ticker-list li{flex:0 0 min(19rem,85vw);display:flex}
+.advisory-ticker-list a{display:grid;align-content:start;gap:.3rem;width:100%;padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:#fff;text-decoration:none;overflow-wrap:anywhere}
+.advisory-ticker-list a:hover strong,.advisory-ticker-list a:focus-visible strong{text-decoration:underline}
 .advisory p:last-child,.card p:last-child{margin-bottom:0}
 .price{font-size:1.55rem;font-weight:800;margin-bottom:.5rem}
 .price-note{color:var(--muted)}

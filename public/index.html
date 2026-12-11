@@ -11,6 +11,7 @@
   <script src="/travel.js" defer></script>
   <script src="/hero-carousel.js" defer></script>
   <script src="/hello.js" defer></script>
+  <script src="/advisory-ticker.js" defer></script>
 </head>
 <body>
   <header class="top"><a class="brand" href="/">◈ RealTravel</a><nav aria-label="Main"><a href="#discover">Explore</a><a href="#advisory">Advisories</a><button class="outline" id="profile-button">My trips</button></nav></header>
@@ -60,6 +61,17 @@
         <div><p class="eyebrow">BEFORE YOU GO</p><h2>Travel advisories</h2><p>Check current security, civil unrest, and natural disaster alerts before departure.</p></div>
         <div class="actions"><a class="outline" id="country-advisory" href="https://travel.state.gov/en/international-travel/travel-advisories.html" target="_blank" rel="noopener">Official travel advisories</a><a class="outline" href="https://www.gdacs.org/" target="_blank" rel="noopener">Global disaster alerts</a></div>
       </div>
+    </section>
+    <section class="advisory-ticker" aria-labelledby="advisory-ticker-heading">
+      <div class="advisory-ticker-header">
+        <div>
+          <h3 id="advisory-ticker-heading">Travel advisory updates</h3>
+          <a href="https://travel.gc.ca/travelling/advisories" target="_blank" rel="noopener">Global Affairs Canada</a>
+        </div>
+        <button id="advisory-scroll-toggle" class="outline" type="button" hidden>Pause scrolling</button>
+      </div>
+      <p id="advisory-ticker-status" role="status">Loading travel advisories…</p>
+      <ul id="advisory-ticker-list" class="advisory-ticker-list" aria-label="Recent travel advisory updates" tabindex="0" hidden></ul>
     </section>
   </main>
   <footer><a class="brand" href="/">◈ RealTravel</a><span>Research, plan, and keep a record of your travels.</span><span id="server-message" role="status"></span></footer>
