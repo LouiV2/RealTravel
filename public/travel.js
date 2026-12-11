@@ -27,11 +27,15 @@ function itineraryDirections(plan, destination) {
   return `<span class="stop-directions">${external(googleDirections(query, id), 'Get directions')}</span>`;
 }
 
+function mapZoomButton(plan, query = '') {
+  return `<button type="button" class="outline" data-map-stop="${escape(plan)}" data-map-query="${escape(query)}" aria-controls="journey-map-frame" aria-pressed="false">Zoom in on map</button>`;
+}
+
 function itineraryStop(plan, destination, { curated = false, canZoom = false } = {}) {
   const id = googlePlaceStop.exec(plan)?.[1];
   const query = `${id ? 'Saved place' : plan}, ${destination}`;
   const mapAction = canZoom
-    ? `<button type="button" class="outline" data-map-stop="${escape(plan)}" aria-controls="journey-map-frame" aria-pressed="false">Zoom in on map</button>`
+    ? mapZoomButton(plan)
     : itineraryDirections(plan, destination);
   if (!id && !curated) return `<div class="itinerary-stop-details"><strong>${escape(plan)}</strong><div class="stop-actions">${mapAction}</div></div>`;
   const url = id ? googlePlaceMap(id, query) : maps(query);
@@ -560,8 +564,10 @@ async function labelItineraryPlaces(container) {
         }
         const directionsDestination = [place.displayName, place.formattedAddress].filter(Boolean).join(', ');
         if (directionsDestination) {
-          link.dataset.mapQuery = directionsDestination;
-          link.closest('.itinerary-stop-box').querySelector('.stop-directions a').href = googleDirections(directionsDestination, link.dataset.googlePlace);
+          const box = link.closest('.itinerary-stop-box');
+          const zoom = box.querySelector('[data-map-stop]');
+          if (zoom) zoom.dataset.mapQuery = directionsDestination;
+          box.querySelector('.stop-directions a').href = googleDirections(directionsDestination, link.dataset.googlePlace);
         }
         const credits = googlePlaceCredits(place.attributions ?? []);
         if (credits) {
@@ -765,25 +771,28 @@ function journeyMapUrl(query, zoom) {
   return url.href;
 }
 
-function setupItineraryMap(itinerary, destination, initialStop, showStreetView) {
+function setupJourneyMap(destination, initialTarget, showStreetView) {
   const frame = $('#journey-map-frame');
   const reset = $('#itinerary-map-reset');
   const status = $('#itinerary-map-status');
-  const buttons = [...itinerary.querySelectorAll('[data-map-stop]')];
-  let selectedStop = '';
+  let selectedTarget = null;
   let selection = 0;
 
-  async function showStop(button, scroll = true) {
+  function syncButtons() {
+    journey.querySelectorAll('[data-map-stop]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.mapStop === selectedTarget?.plan));
+    });
+  }
+
+  async function showStop(target, scroll = true) {
     const version = ++selection;
-    const plan = button.dataset.mapStop;
+    const { plan, query } = target;
     const id = googlePlaceStop.exec(plan)?.[1];
     let url;
-    let stopQuery = `${plan}, ${destination}`;
+    const stopQuery = query || `${id ? 'Saved place' : plan}, ${destination}`;
     status.textContent = '';
 
     if (id) {
-      const link = button.closest('.itinerary-stop-box').querySelector('[data-google-place]');
-      stopQuery = link.dataset.mapQuery || `Saved place, ${destination}`;
       try {
         const apiKey = await getGoogleMapsEmbedApiKey();
         if (apiKey) {
@@ -794,7 +803,7 @@ function setupItineraryMap(itinerary, destination, initialStop, showStreetView) 
       } catch {
         // Try the place's display name and address if the API key cannot be loaded.
       }
-      if (!url && link.dataset.mapQuery) url = journeyMapUrl(link.dataset.mapQuery, '17');
+      if (!url && query) url = journeyMapUrl(query, '17');
     } else {
       url = journeyMapUrl(stopQuery, '17');
     }
@@ -806,33 +815,33 @@ function setupItineraryMap(itinerary, destination, initialStop, showStreetView) 
       if (scroll) status.scrollIntoView({ block: 'nearest' });
       return;
     }
-    selectedStop = plan;
+    selectedTarget = target;
     frame.src = url;
     reset.hidden = false;
-    buttons.forEach(control => control.setAttribute('aria-pressed', String(control === button)));
+    syncButtons();
     if (scroll) frame.scrollIntoView({ block: 'nearest' });
   }
 
   reset.onclick = () => {
     selection++;
-    selectedStop = '';
+    selectedTarget = null;
     frame.src = journeyMapUrl(destination);
     showStreetView();
     status.textContent = '';
     reset.hidden = true;
-    buttons.forEach(button => button.setAttribute('aria-pressed', 'false'));
+    syncButtons();
     frame.focus({ preventScroll: true });
   };
-  buttons.forEach(button => {
-    button.onclick = () => showStop(button);
-  });
-  const initialButton = buttons.find(button => button.dataset.mapStop === initialStop);
-  if (initialButton) showStop(initialButton, false);
+  journey.onclick = event => {
+    const button = event.target.closest('[data-map-stop]');
+    if (button) showStop({ plan: button.dataset.mapStop, query: button.dataset.mapQuery });
+  };
+  if (initialTarget) showStop(initialTarget, false);
   else showStreetView();
-  return () => selectedStop;
+  return { selectedTarget: () => selectedTarget, syncButtons };
 }
 
-function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '', mapStop = '' } = {}) {
+function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '', mapTarget = null } = {}) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
@@ -928,7 +937,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
   setupCurrencyConverter($('#currency-converter'), place);
   const showStreetView = setupStreetView(place);
   const itinerary = $('#my-itinerary');
-  const selectedMapStop = setupItineraryMap(itinerary, fullName, mapStop, showStreetView);
+  const journeyMap = setupJourneyMap(fullName, mapTarget, showStreetView);
   labelItineraryPlaces(itinerary);
   setupStopPhotos(itinerary);
 
@@ -957,8 +966,11 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
   const commit = (patch, source) => {
     try {
       save(place, { ...recordFor(place), ...patch });
+      const target = journeyMap.selectedTarget();
+      const removedTarget = target && patch.plans && record.plans.includes(target.plan) && !patch.plans.includes(target.plan);
       renderJourney(place, {
-        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery, mapStop: selectedMapStop()
+        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery,
+        mapTarget: removedTarget ? null : target
       });
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
@@ -977,13 +989,19 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
     const list = place.activities.filter(([type, name]) => keyword
       ? `${name} ${type}`.toLocaleLowerCase().includes(keyword)
       : category === 'All' || type === category);
-    curatedActivities.innerHTML = list.map(([type, name], index) => `<div class="actions"><span>${escape(name)} · ${escape(type)}</span><button class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button></div>`).join('');
+    curatedActivities.innerHTML = list.map(([type, name], index) => `
+      <div class="actions"><span>${escape(name)} · ${escape(type)}</span>
+        <div class="trip-actions">${mapZoomButton(name)}
+          <button type="button" class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button>
+        </div>
+      </div>`).join('');
     curatedActivities.querySelectorAll('[data-add]').forEach(button => {
       button.onclick = () => appendPlan(list[Number(button.dataset.add)][1]);
     });
     activitySearchLinks.innerHTML = external(googleSearchUrl(query), 'Search Google') +
       external(maps(query), 'Search Google Maps');
     googleActivities.innerHTML = '<p role="status">Looking up places…</p>';
+    journeyMap.syncButtons();
 
     try {
       const places = await searchGoogleActivities(query);
@@ -995,18 +1013,22 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
       googleActivities.innerHTML = `<div class="google-activity-results">
         <p class="google-activity-attribution" translate="no">Google Maps</p>
         <ul>${places.map(({ id, displayName, formattedAddress, attributions }) => {
-          const mapQuery = `${displayName}, ${fullName}`;
+          const mapQuery = `${displayName}, ${formattedAddress || fullName}`;
           const url = id ? googlePlaceMap(id, mapQuery) : maps(mapQuery);
           const plan = `google-place:${id}`;
           const saved = record.plans.includes(plan);
           const credits = googlePlaceCredits(attributions ?? []);
           return `<li><div class="actions"><a href="${escape(url)}" target="_blank" rel="noopener">${escape(displayName)}</a>
-            ${id && googlePlaceStop.test(plan) ? `<button type="button" class="outline" data-place-stop="${escape(plan)}" aria-label="${saved ? 'Saved' : 'Add'} ${escape(displayName)} ${saved ? 'in' : 'to'} itinerary" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Add stop'}</button>` : ''}
+            <div class="trip-actions">
+              ${mapZoomButton(id && googlePlaceStop.test(plan) ? plan : displayName, mapQuery)}
+              ${id && googlePlaceStop.test(plan) ? `<button type="button" class="outline" data-place-stop="${escape(plan)}" aria-label="${saved ? 'Saved' : 'Add'} ${escape(displayName)} ${saved ? 'in' : 'to'} itinerary" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Add stop'}</button>` : ''}
+            </div>
             </div>
             ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
             ${credits ? `<small>${credits}</small>` : ''}</li>`;
         }).join('')}</ul>
       </div>`;
+      journeyMap.syncButtons();
       googleActivities.querySelectorAll('[data-place-stop]').forEach(button => {
         button.onclick = () => appendPlan(button.dataset.placeStop);
       });
