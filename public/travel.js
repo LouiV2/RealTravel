@@ -23,6 +23,7 @@ const streetViewContexts = {
   'cape town': 'Cape Town, South Africa'
 };
 const lastStreetViewLocations = new Map();
+let googleMapsEmbedApiKeyPromise;
 let googleMapsApiPromise;
 let records;
 try {
@@ -56,6 +57,25 @@ function randomStreetViewLocation(place) {
 function streetViewContext(place) {
   const city = place.name.split(',')[0].trim().toLowerCase();
   return streetViewContexts[city] || [place.name, place.country].filter(Boolean).join(', ');
+}
+
+function getGoogleMapsEmbedApiKey() {
+  if (!googleMapsEmbedApiKeyPromise) {
+    googleMapsEmbedApiKeyPromise = fetch('/api/config')
+      .then(async response => {
+        if (!response.ok) throw new Error(`Street View settings returned ${response.status}.`);
+        const config = await response.json();
+        if (typeof config.googleMapsEmbedApiKey !== 'string') {
+          throw new Error('Street View settings are invalid.');
+        }
+        return config.googleMapsEmbedApiKey;
+      })
+      .catch(error => {
+        googleMapsEmbedApiKeyPromise = null;
+        throw error;
+      });
+  }
+  return googleMapsEmbedApiKeyPromise;
 }
 
 function loadGoogleMapsApi(apiKey) {
@@ -253,25 +273,19 @@ async function loadStreetView(place, area = '') {
   }
 
   try {
-    const response = await fetch('/api/config');
-    if (!response.ok) throw new Error(`Street View settings returned ${response.status}.`);
-    const config = await response.json();
-    if (typeof config.googleMapsEmbedApiKey !== 'string') {
-      throw new Error('Street View settings are invalid.');
-    }
-
-    if (!config.googleMapsEmbedApiKey) {
+    const apiKey = await getGoogleMapsEmbedApiKey();
+    if (!apiKey) {
       panel.innerHTML = `<p>Embedded Street View needs a restricted Google Maps Embed API key configured on the server.</p>
         ${external(maps(fullName), 'Find this destination in Google Maps')}`;
       return;
     }
 
     const location = searchArea
-      ? await geocodeStreetViewArea(searchArea, place, config.googleMapsEmbedApiKey)
+      ? await geocodeStreetViewArea(searchArea, place, apiKey)
       : randomStreetViewLocation(place);
     const mapQuery = searchArea ? `${searchArea}, ${streetViewContext(place)}` : fullName;
     const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
-    streetViewUrl.searchParams.set('key', config.googleMapsEmbedApiKey);
+    streetViewUrl.searchParams.set('key', apiKey);
     streetViewUrl.searchParams.set('location', location);
     streetViewUrl.searchParams.set('heading', String(Math.floor(Math.random() * 360)));
     streetViewUrl.searchParams.set('pitch', '0');
@@ -287,6 +301,15 @@ async function loadStreetView(place, area = '') {
       <p>${searchArea ? `Showing Street View near ${escape(searchArea)}.` : 'A random nearby viewpoint.'} Coverage varies by location.</p>
       <button class="outline" id="street-view-next" type="button">Show another view</button>
       ${external(maps(mapQuery), 'Open in Google Maps')}`;
+    $('#street-view-area').addEventListener('focus', () => {
+      getGoogleMapsEmbedApiKey()
+        .then(key => key && loadGoogleMapsApi(key))
+        .catch(error => {
+          const status = $('#street-view-search-status');
+          status.textContent = error.message || 'Google Maps geocoding could not be loaded.';
+          status.hidden = false;
+        });
+    }, { once: true });
     $('#street-view-search').addEventListener('submit', event => {
       event.preventDefault();
       const input = $('#street-view-area');
