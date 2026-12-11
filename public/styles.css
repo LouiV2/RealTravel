@@ -38,6 +38,10 @@ textarea{min-height:95px;resize:vertical}
 .destination span{font-size:.875rem;letter-spacing:.12em}
 .card,.advisory,dialog{border:1px solid var(--line);background:#fff;padding:1.25rem;border-radius:14px}
 .advisory{background:#e8efe1}
+.advisory-examples{margin-top:1.25rem}
+.advisory-example h4{margin:0 0 .5rem;font-size:1.1rem}
+.advisory-example time{color:var(--muted)}
+.advisory-example .outline{margin-top:1rem}
 .advisory p:last-child,.card p:last-child{margin-bottom:0}
 .price{font-size:1.55rem;font-weight:800;margin-bottom:.5rem}
 .price-note{color:var(--muted)}

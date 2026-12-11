@@ -49,6 +49,40 @@ test('returns the server greeting', async () => {
   assert.deepEqual(await response.json(), { message: 'Hello from the server' });
 });
 
+test('retries an unavailable feed and serves three distinct official advisories', async t => {
+  const originalFetch = globalThis.fetch;
+  let feedRequests = 0;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url !== 'https://data.international.gc.ca/travel-voyage/index-alpha-eng.json') {
+      return originalFetch(url, options);
+    }
+    feedRequests += 1;
+    if (feedRequests === 1) return Promise.resolve(new Response(null, { status: 503 }));
+    const data = Object.fromEntries(['France', 'Japan', 'Thailand'].map(name => [name, {
+      'has-content': 1,
+      'date-published': { asp: '2026-12-01T15:06:43-05:00' },
+      eng: { name, 'advisory-text': 'Exercise a high degree of caution', 'url-slug': name.toLowerCase() }
+    }]));
+    return Promise.resolve(Response.json({ data }));
+  });
+
+  const url = base + '/api/advisories';
+  assert.equal((await fetch(url)).status, 503);
+  for (let i = 0; i < 2; i += 1) {
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const { advisories } = await response.json();
+    assert.equal(advisories.length, 3);
+    assert.equal(new Set(advisories.map(advisory => advisory.name)).size, 3);
+    for (const advisory of advisories) {
+      assert.equal(advisory.updated, '2026-12-01');
+      assert.equal(advisory.url, `https://travel.gc.ca/destinations/${advisory.name.toLowerCase()}`);
+    }
+  }
+  assert.equal(feedRequests, 2);
+});
+
 test('returns destination data and supports other destinations', async () => {
   const featured = await search(JSON.stringify({ destination: ' Chiang Mai ' }));
   assert.equal(featured.status, 200);
