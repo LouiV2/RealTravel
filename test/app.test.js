@@ -84,10 +84,12 @@ test('returns destination data and supports other destinations', async () => {
   assert.equal((await featured.json()).country, 'Thailand');
   const other = await search(JSON.stringify({ destination: 'São Paulo' }));
   assert.equal(other.status, 200);
-  assert.equal((await other.json()).name, 'São Paulo');
+  const unlisted = await other.json();
+  assert.equal(unlisted.name, 'São Paulo');
+  assert.equal(unlisted.sampleReviews, undefined);
 });
 
-test('provides six additional flight and stay prices for each featured destination', async () => {
+test('provides sample prices and reviews for each featured destination', async () => {
   const html = await (await fetch(base)).text();
   const featuredNames = [...html.matchAll(/data-place="([^"]+)"/g)].map(match => match[1]);
   assert.equal(featuredNames.length, 6);
@@ -97,6 +99,10 @@ test('provides six additional flight and stay prices for each featured destinati
     assert.equal(response.status, 200);
     const place = await response.json();
     assert.equal(place.name, name);
+    assert.equal(place.sampleReviews.length, 3);
+    assert.ok(place.sampleReviews.every(({ rating, text }) =>
+      Number.isInteger(rating) && rating >= 1 && rating <= 5 && text.trim()
+    ));
     for (const examples of [place.flightExamples, place.stayExamples]) {
       assert.equal(new Set(examples).size, 6);
       assert.ok(examples.every(price => Number.isFinite(price) && price > 0));
@@ -111,6 +117,7 @@ test('recognizes Lima searches with or without a comma or accent', async () => {
     const place = await response.json();
     assert.equal(place.name, 'Lima');
     assert.equal(place.country, 'Peru');
+    assert.equal(place.sampleReviews, undefined);
     assert.equal(place.flightExamples.length, 6);
     assert.equal(place.stayExamples.length, 6);
   }

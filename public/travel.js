@@ -274,6 +274,11 @@ function showResult(place) {
   const topReviews = [...recordFor(place).reviews]
     .sort((a, b) => b.rating - a.rating)
     .slice(0, 3);
+  const sampleReviews = (place.sampleReviews ?? []).slice(0, 3 - topReviews.length);
+  const previewReviews = [
+    ...topReviews,
+    ...sampleReviews.map(review => ({ ...review, sample: true }))
+  ];
   results.hidden = false;
   reviews.hidden = true;
   reviews.replaceChildren();
@@ -293,10 +298,11 @@ function showResult(place) {
     </div>
     <article class="card review-preview" aria-labelledby="review-preview-heading">
       <h3 id="review-preview-heading">Top-rated traveler reviews</h3>
-      <p class="review-preview-note">${topReviews.length ? 'Highest-rated reviews saved in this browser.' : 'No traveler reviews have been saved in this browser yet.'}</p>
-      ${topReviews.length ? topReviews.map(review => `
+      <p class="review-preview-note">${topReviews.length ? 'Highest-rated reviews saved in this browser.' : sampleReviews.length ? 'Preview how traveler reviews will appear here.' : 'No traveler reviews have been saved in this browser yet.'}</p>
+      ${previewReviews.length ? previewReviews.map(review => `
         <blockquote class="review-preview-item">
           <strong>${review.rating}/5 stars</strong>
+          ${review.sample ? '<span class="review-preview-note"> · Fictional sample</span>' : ''}
           <p>${escape(review.text)}</p>
         </blockquote>`).join('') : '<p>Been there? Share your experience to help other travelers.</p>'}
     </article>
