@@ -44,10 +44,10 @@ textarea{min-height:95px;resize:vertical}
 .advisory-ticker-header a,.advisory-ticker time{font-size:.875rem;color:var(--muted)}
 #advisory-ticker-status{padding:0 max(1rem,calc((100% - 1160px) / 2));margin-bottom:1rem}
 .advisory-ticker-list{display:flex;overflow-x:auto;list-style:none;margin:0;padding:.25rem max(1rem,calc((100% - 1160px) / 2)) 1rem;gap:.75rem}
-.advisory-ticker-list li{flex:0 0 min(23rem,85vw);display:flex}
+.advisory-ticker-list li{flex:0 0 min(29rem,92vw);display:flex}
 .advisory-ticker-list a{
-  display:grid;align-content:center;gap:.4rem;width:100%;min-height:10.5rem;
-  padding:1rem clamp(.85rem,3vw,1.5rem);border:1px solid var(--line);
+  display:grid;align-content:center;gap:.25rem;width:100%;min-height:8rem;
+  padding:.6rem clamp(.85rem,3vw,1.5rem);border:1px solid var(--line);
   border-top:4px double var(--green);border-radius:4px;background:#fffdf6;
   font:1rem/1.4 Georgia,serif;text-align:center;text-decoration:none;overflow-wrap:anywhere
 }
