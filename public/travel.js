@@ -7,6 +7,14 @@ const google = (query, category = 'search') =>
   `https://www.google.com/${category}?q=${encodeURIComponent(query)}`;
 const maps = query => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 const keyFor = place => place.name.toLowerCase();
+const streetViewLocations = {
+  'chiang mai': ['18.7877,98.9931', '18.7884,98.9857', '18.8008,98.9673', '18.7825,99.0017'],
+  krabi: ['8.0863,98.9063', '8.0361,98.8225', '8.0433,98.8400', '8.0638,98.7520'],
+  paris: ['48.8606,2.3376', '48.8530,2.3499', '48.8738,2.2950', '48.8656,2.3212'],
+  tokyo: ['35.6595,139.7005', '35.6812,139.7671', '35.6909,139.7003', '35.7148,139.7967'],
+  'cape town': ['-33.9070,18.4207', '-33.9249,18.4241', '-33.9500,18.3770', '-33.9180,18.3850']
+};
+const lastStreetViewLocations = new Map();
 let records;
 try {
   records = new Map(JSON.parse(localStorage.getItem('realtravel-v1') || '[]'));
@@ -22,6 +30,18 @@ function save(place, record) {
   const next = new Map(records).set(keyFor(place), record);
   localStorage.setItem('realtravel-v1', JSON.stringify([...next]));
   records = next;
+}
+
+function randomStreetViewLocation(place) {
+  const city = place.name.split(',')[0].trim().toLowerCase();
+  const locations = streetViewLocations[city];
+  if (!locations) return [place.name, place.country].filter(Boolean).join(', ');
+
+  const previous = lastStreetViewLocations.get(city);
+  const choices = previous ? locations.filter(location => location !== previous) : locations;
+  const location = choices[Math.floor(Math.random() * choices.length)];
+  lastStreetViewLocations.set(city, location);
+  return location;
 }
 
 const results = $('#results');
@@ -175,15 +195,18 @@ async function loadStreetView(place) {
       return;
     }
 
+    const location = randomStreetViewLocation(place);
     const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
     streetViewUrl.searchParams.set('key', config.googleMapsEmbedApiKey);
-    streetViewUrl.searchParams.set('location', fullName);
-    streetViewUrl.searchParams.set('heading', '0');
+    streetViewUrl.searchParams.set('location', location);
+    streetViewUrl.searchParams.set('heading', String(Math.floor(Math.random() * 360)));
     streetViewUrl.searchParams.set('pitch', '0');
     streetViewUrl.searchParams.set('fov', '90');
-    panel.innerHTML = `<iframe title="Google Street View of ${escape(fullName)}" loading="lazy" src="${escape(streetViewUrl.href)}"></iframe>
-      <p>If Street View imagery is unavailable here, try the destination in Google Maps.</p>
+    panel.innerHTML = `<iframe title="Random Google Street View near ${escape(fullName)}" loading="lazy" src="${escape(streetViewUrl.href)}"></iframe>
+      <p>A random nearby viewpoint. Street View coverage varies by location.</p>
+      <button class="outline" id="street-view-next" type="button">Show another view</button>
       ${external(maps(fullName), 'Open in Google Maps')}`;
+    $('#street-view-next').addEventListener('click', () => loadStreetView(place));
   } catch (error) {
     panel.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>
       ${external(maps(fullName), 'Find this destination in Google Maps')}`;
