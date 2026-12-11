@@ -759,6 +759,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
           </div>
           <div id="journey-weather-content"></div>
         </article>
+        <div class="stack journey-plan">
         <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
           <section class="itinerary-panel stack" aria-labelledby="itinerary-stops-heading">
             <h4 id="itinerary-stops-heading">Saved stops</h4>
@@ -774,6 +775,20 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
             <p id="share-status" role="status" hidden></p>
           </div>
         </article>
+        <article class="card stack" aria-labelledby="currency-heading">
+          <h3 id="currency-heading">Currency converter</h3>
+          <form id="currency-converter" class="stack">
+            <label>Amount<input name="amount" type="number" min="0" max="1000000000" step="any" value="100" inputmode="decimal" required></label>
+            <div class="currency-pair">
+              <label>From<select name="from" required disabled></select></label>
+              <label>To<select name="to" required disabled></select></label>
+            </div>
+            <button type="submit" disabled>Convert</button>
+            <p class="currency-result" role="status">Finding currencies…</p>
+          </form>
+          <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>
+        </article>
+        </div>
       <div class="stack journey-details">
         <article class="card stack"><h3>Google Street View</h3>
           <div id="street-view"><p role="status">Loading Street View…</p></div>
@@ -800,6 +815,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
       </div>
     </div>`;
   const weatherPanel = setupJourneyWeather(place, showWeather);
+  setupCurrencyConverter($('#currency-converter'), place);
   loadStreetView(place);
   const itinerary = $('#my-itinerary');
   labelItineraryPlaces(itinerary);

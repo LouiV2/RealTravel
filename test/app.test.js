@@ -32,7 +32,7 @@ test('serves the search interface and its assets', async () => {
   assert.equal((html.match(/class="destination"/g) || []).length, 6);
   assert.match(html, /id="hero-photo-toggle"/);
   assert.match(html, /id="advisory-ticker-list"/);
-  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js', '/advisory-ticker.js']) {
+  for (const asset of ['/travel.js', '/styles.css', '/hero-carousel.js', '/advisory-ticker.js', '/currency-converter.js']) {
     assert.equal((await fetch(base + asset)).status, 200);
   }
 });
@@ -118,6 +118,44 @@ test('returns current weather and a forecast for a qualified destination', async
     current: { temperature: 12, code: 3 },
     forecast: [{ date: '2026-12-11', code: 3, high: 14, low: 8 }]
   });
+});
+
+test('defaults to the visitor and destination currencies and keeps visitor defaults private', async t => {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url.hostname === 'geocoding-api.open-meteo.com') {
+      return Promise.resolve(Response.json({
+        results: [{ name: 'Nairobi', country: 'Kenya', country_code: 'KE', latitude: -1.28, longitude: 36.82 }]
+      }));
+    }
+    return originalFetch(url, options);
+  });
+  const url = base + '/api/currency/defaults?destination=Lima&country=Peru&region=US';
+  const response = await fetch(url, { headers: { 'x-vercel-ip-country': 'CA' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const { from, to, currencies } = await response.json();
+  assert.equal(from, 'CAD');
+  assert.equal(to, 'PEN');
+  assert.ok(currencies.includes('PEN'));
+  const other = await fetch(base + '/api/currency/defaults?destination=Nairobi&region=GB');
+  const otherDefaults = await other.json();
+  assert.equal(otherDefaults.from, 'GBP');
+  assert.equal(otherDefaults.to, 'KES');
+});
+
+test('returns a dated rate and handles invalid or identical currency pairs', async t => {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url === 'https://api.frankfurter.dev/v2/rate/USD/PEN') {
+      return Promise.resolve(Response.json({ date: '2026-12-10', base: 'USD', quote: 'PEN', rate: 3.48 }));
+    }
+    return originalFetch(url, options);
+  });
+  const url = base + '/api/currency/rate?from=USD&to=';
+  assert.equal((await fetch(url + 'invalid')).status, 400);
+  assert.deepEqual(await (await fetch(url + 'USD')).json(), { rate: 1, date: null });
+  assert.deepEqual(await (await fetch(url + 'PEN')).json(), { rate: 3.48, date: '2026-12-10' });
 });
 
 test('provides sample prices and reviews for each featured destination', async () => {

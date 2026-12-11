@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('node:path');
 const { destinations } = require('./destinations');
 const { getWeather } = require('./weather');
+const { currencyDefaults, exchangeRate } = require('./currency');
 
 const app = express();
 app.disable('x-powered-by');
@@ -64,6 +65,31 @@ app.get('/api/advisories', async (req, res) => {
 });
 
 const destinationNamePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&-]*$/u;
+
+app.get('/api/currency/defaults', async (req, res) => {
+  const { destination, country = '', region } = req.query;
+  if (typeof destination !== 'string' || typeof country !== 'string' ||
+      destination.length > 80 || country.length > 80 ||
+      !destinationNamePattern.test(destination.trim()) || (country && !destinationNamePattern.test(country.trim()))) {
+    return res.status(400).json({ error: 'Enter a valid destination for currency conversion.' });
+  }
+  const defaults = await currencyDefaults(destination.trim(), country.trim(), req.get('x-vercel-ip-country'), region);
+  res.set('Cache-Control', 'private, no-store').json(defaults);
+});
+
+app.get('/api/currency/rate', async (req, res) => {
+  const { from, to } = req.query;
+  if (typeof from !== 'string' || typeof to !== 'string' || !/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to)) {
+    return res.status(400).json({ error: 'Choose a valid currency to convert from and to.' });
+  }
+  try {
+    const result = await exchangeRate(from, to);
+    if (!result) return res.status(404).json({ error: 'An exchange rate is unavailable for this currency pair.' });
+    res.set('Cache-Control', 'public, max-age=300').json(result);
+  } catch {
+    res.status(503).json({ error: 'Exchange rates are temporarily unavailable. Please try again.' });
+  }
+});
 
 app.get('/api/weather', async (req, res) => {
   const { destination, country = '' } = req.query;

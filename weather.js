@@ -60,4 +60,4 @@ async function getWeather(name, country) {
   };
 }
 
-module.exports = { getWeather };
+module.exports = { findWeatherLocation, getWeather };
