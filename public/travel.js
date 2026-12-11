@@ -575,28 +575,3 @@ if (shared) {
     $('#search-error').textContent = 'This itinerary link could not be read.';
   }
 }
-
-async function showAdvisoryExamples() {
-  const status = $('#advisory-status');
-  try {
-    const response = await fetch('/api/advisories');
-    if (!response.ok) throw new Error('Advisories unavailable');
-    const { advisories } = await response.json();
-    const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
-    const examples = $('#advisory-examples');
-    examples.innerHTML = advisories.map(({ name, advice, updated, url }) => `
-      <article class="card advisory-example">
-        <h4>${escape(name)}</h4>
-        <p>${escape(advice)}</p>
-        <div>Updated <time datetime="${escape(updated)}">${dateFormat.format(new Date(updated))}</time></div>
-        ${external(url, `Read ${escape(name)} advisory`)}
-      </article>
-    `).join('');
-    examples.hidden = false;
-    status.hidden = true;
-  } catch {
-    status.textContent = 'Advisory examples are temporarily unavailable. Use the official links above for current guidance.';
-  }
-}
-
-showAdvisoryExamples();
