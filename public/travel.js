@@ -575,9 +575,11 @@ function setupJourneyWeather(place, enabled) {
 
   async function updateWeather() {
     weatherRequest?.abort();
-    panel.hidden = !toggle.checked;
-    layout.classList.toggle('with-weather', toggle.checked);
-    if (!toggle.checked) return;
+    panel.hidden = !enabled;
+    toggle.setAttribute('aria-expanded', String(enabled));
+    toggle.textContent = enabled ? 'Hide weather' : 'Show weather';
+    layout.classList.toggle('with-weather', enabled);
+    if (!enabled) return;
 
     const request = new AbortController();
     weatherRequest = request;
@@ -598,10 +600,12 @@ function setupJourneyWeather(place, enabled) {
     }
   }
 
-  toggle.checked = enabled;
-  toggle.onchange = updateWeather;
+  toggle.onclick = () => {
+    enabled = !enabled;
+    updateWeather();
+  };
   if (enabled) updateWeather();
-  return toggle;
+  return panel;
 }
 
 function renderJourney(place, selectedCategory = 'All', showWeather = false) {
@@ -621,7 +625,7 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
           <iframe title="Google Maps view of ${escape(place.name)}" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&amp;output=embed"></iframe>
           <div class="trip-actions">
             ${external(maps(fullName), 'Open in Google Maps')}
-            <label class="weather-toggle"><input type="checkbox" id="journey-weather-toggle" aria-controls="journey-weather"> Show weather</label>
+            <button class="outline" type="button" id="journey-weather-toggle" aria-expanded="false" aria-controls="journey-weather">Show weather</button>
           </div>
         </article>
         <article id="journey-weather" class="card" hidden>
@@ -661,7 +665,7 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
         </article>
       </div>
     </div>`;
-  const weatherToggle = setupJourneyWeather(place, showWeather);
+  const weatherPanel = setupJourneyWeather(place, showWeather);
   loadStreetView(place);
   labelItineraryPlaces($('#my-itinerary'));
 
@@ -687,7 +691,7 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
   const commit = (patch, source) => {
     try {
       save(place, { ...recordFor(place), ...patch });
-      renderJourney(place, categoryField.value, weatherToggle.checked);
+      renderJourney(place, categoryField.value, !weatherPanel.hidden);
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
       alert('Your device is out of storage. Try saving a smaller photo.');

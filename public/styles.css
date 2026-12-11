@@ -103,7 +103,6 @@ textarea{min-height:95px;resize:vertical}
 .journey-details{grid-area:details}
 #journey-weather{grid-area:weather}
 #my-itinerary{grid-area:itinerary}
-.weather-toggle{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;cursor:pointer}
 .weather-heading{margin-bottom:.75rem;gap:.5rem}
 .weather-heading h3{margin-bottom:0}
 .weather-now strong{font-size:1.65rem;margin-right:.35rem}
