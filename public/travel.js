@@ -14,7 +14,16 @@ const streetViewLocations = {
   tokyo: ['35.6595,139.7005', '35.6812,139.7671', '35.6909,139.7003', '35.7148,139.7967'],
   'cape town': ['-33.9070,18.4207', '-33.9249,18.4241', '-33.9500,18.3770', '-33.9180,18.3850']
 };
+const streetViewContexts = {
+  'chiang mai': 'Chiang Mai, Thailand',
+  beijing: 'Beijing, China',
+  krabi: 'Krabi, Thailand',
+  paris: 'Paris, France',
+  tokyo: 'Tokyo, Japan',
+  'cape town': 'Cape Town, South Africa'
+};
 const lastStreetViewLocations = new Map();
+let googleMapsApiPromise;
 let records;
 try {
   records = new Map(JSON.parse(localStorage.getItem('realtravel-v1') || '[]'));
@@ -42,6 +51,62 @@ function randomStreetViewLocation(place) {
   const location = choices[Math.floor(Math.random() * choices.length)];
   lastStreetViewLocations.set(city, location);
   return location;
+}
+
+function streetViewContext(place) {
+  const city = place.name.split(',')[0].trim().toLowerCase();
+  return streetViewContexts[city] || [place.name, place.country].filter(Boolean).join(', ');
+}
+
+function loadGoogleMapsApi(apiKey) {
+  if (window.google && window.google.maps && window.google.maps.Geocoder) {
+    return Promise.resolve(window.google.maps);
+  }
+  if (!googleMapsApiPromise) {
+    googleMapsApiPromise = new Promise((resolve, reject) => {
+      const callbackName = 'realTravelGoogleMapsLoaded';
+      const script = document.createElement('script');
+      window[callbackName] = () => {
+        delete window[callbackName];
+        if (window.google && window.google.maps && window.google.maps.Geocoder) {
+          resolve(window.google.maps);
+        } else {
+          googleMapsApiPromise = null;
+          reject(new Error('Google Maps geocoding could not be loaded.'));
+        }
+      };
+      script.onerror = () => {
+        delete window[callbackName];
+        googleMapsApiPromise = null;
+        reject(new Error('Google Maps geocoding could not be loaded.'));
+      };
+      script.async = true;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=${callbackName}&loading=async`;
+      document.head.append(script);
+    });
+  }
+  return googleMapsApiPromise;
+}
+
+async function geocodeStreetViewArea(area, place, apiKey) {
+  const mapsApi = await loadGoogleMapsApi(apiKey);
+  const address = `${area}, ${streetViewContext(place)}`;
+  return new Promise((resolve, reject) => {
+    new mapsApi.Geocoder().geocode({ address }, (results, status) => {
+      if (status === 'OK' && results.length) {
+        const location = results[0].geometry.location;
+        resolve(`${location.lat()},${location.lng()}`);
+      } else if (status === 'ZERO_RESULTS') {
+        reject(new Error(`Google Maps could not find "${area}" near ${streetViewContext(place)}.`));
+      } else if (status === 'REQUEST_DENIED') {
+        reject(new Error('Google denied the area search. Enable and allow Maps JavaScript API and Geocoding API for this key.'));
+      } else if (status === 'OVER_QUERY_LIMIT') {
+        reject(new Error('Google Maps area search has reached its quota limit.'));
+      } else {
+        reject(new Error(`Google Maps area search failed: ${status}.`));
+      }
+    });
+  });
 }
 
 const results = $('#results');
@@ -177,9 +242,15 @@ function renderReviews(place) {
   };
 }
 
-async function loadStreetView(place) {
+async function loadStreetView(place, area = '') {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const panel = $('#street-view');
+  const searchArea = area.trim();
+  const submit = searchArea ? $('#street-view-search button') : null;
+  if (submit) {
+    submit.disabled = true;
+    submit.textContent = 'Searching…';
+  }
 
   try {
     const response = await fetch('/api/config');
@@ -195,21 +266,59 @@ async function loadStreetView(place) {
       return;
     }
 
-    const location = randomStreetViewLocation(place);
+    const location = searchArea
+      ? await geocodeStreetViewArea(searchArea, place, config.googleMapsEmbedApiKey)
+      : randomStreetViewLocation(place);
+    const mapQuery = searchArea ? `${searchArea}, ${streetViewContext(place)}` : fullName;
     const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
     streetViewUrl.searchParams.set('key', config.googleMapsEmbedApiKey);
     streetViewUrl.searchParams.set('location', location);
     streetViewUrl.searchParams.set('heading', String(Math.floor(Math.random() * 360)));
     streetViewUrl.searchParams.set('pitch', '0');
     streetViewUrl.searchParams.set('fov', '90');
-    panel.innerHTML = `<iframe title="Random Google Street View near ${escape(fullName)}" loading="lazy" src="${escape(streetViewUrl.href)}"></iframe>
-      <p>A random nearby viewpoint. Street View coverage varies by location.</p>
+    panel.innerHTML = `<form id="street-view-search" class="street-view-search">
+        <label for="street-view-area">Search an area in ${escape(streetViewContext(place))}
+          <input id="street-view-area" type="search" maxlength="80" placeholder="e.g. Shibuya" autocomplete="off" value="${escape(searchArea)}">
+        </label>
+        <button type="submit">Search</button>
+        <p id="street-view-search-status" role="status" hidden></p>
+      </form>
+      <iframe title="Google Street View near ${escape(searchArea ? mapQuery : fullName)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${escape(streetViewUrl.href)}"></iframe>
+      <p>${searchArea ? `Showing Street View near ${escape(searchArea)}.` : 'A random nearby viewpoint.'} Coverage varies by location.</p>
       <button class="outline" id="street-view-next" type="button">Show another view</button>
-      ${external(maps(fullName), 'Open in Google Maps')}`;
+      ${external(maps(mapQuery), 'Open in Google Maps')}`;
+    $('#street-view-search').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = $('#street-view-area');
+      const query = input.value.trim();
+      const status = $('#street-view-search-status');
+      if (!query) {
+        status.textContent = 'Enter an area to search.';
+        status.hidden = false;
+        input.focus();
+        return;
+      }
+      if (query.length > 80) {
+        status.textContent = 'Keep the area under 81 characters.';
+        status.hidden = false;
+        input.focus();
+        return;
+      }
+      loadStreetView(place, query);
+    });
     $('#street-view-next').addEventListener('click', () => loadStreetView(place));
   } catch (error) {
-    panel.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>
-      ${external(maps(fullName), 'Find this destination in Google Maps')}`;
+    const status = searchArea ? $('#street-view-search-status') : null;
+    if (status) {
+      status.textContent = error.message || 'Street View area could not be found.';
+      status.hidden = false;
+      const submit = $('#street-view-search button');
+      submit.disabled = false;
+      submit.textContent = 'Search';
+    } else {
+      panel.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>
+        ${external(maps(fullName), 'Find this destination in Google Maps')}`;
+    }
   }
 }
 
