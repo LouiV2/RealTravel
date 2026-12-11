@@ -114,6 +114,9 @@ textarea{min-height:95px;resize:vertical}
 .itinerary-stop-location,.itinerary-stop-credit{color:var(--muted)}
 .itinerary-stop-credit small[translate=no]{white-space:nowrap}
 .itinerary-stop-details:has(.stop-photos[open]){flex-basis:100%}
+.stop-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .75rem}
+.stop-actions .stop-photos[open]{flex-basis:100%}
+.stop-directions .outline{padding-inline:.65rem}
 .stop-photos summary{width:max-content;max-width:100%;padding-block:.45rem;cursor:pointer;font-weight:700}
 .stop-photo-content{margin-top:.4rem}
 .stop-photo-frame{margin:0}

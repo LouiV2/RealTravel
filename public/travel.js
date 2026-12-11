@@ -14,18 +14,30 @@ function googlePlaceMap(id, query = 'Saved place') {
   return url.href;
 }
 
+function googleDirections(destination, placeId) {
+  const url = new URL('https://www.google.com/maps/dir/');
+  url.search = new URLSearchParams({ api: '1', destination, dir_action: 'navigate' });
+  if (placeId) url.searchParams.set('destination_place_id', placeId);
+  return url.href;
+}
+
 function itineraryStop(plan, destination, curated = false) {
   const id = googlePlaceStop.exec(plan)?.[1];
-  if (!id && !curated) return `<div class="itinerary-stop-details"><strong>${escape(plan)}</strong></div>`;
-  const url = id ? googlePlaceMap(id) : maps(`${plan}, ${destination}`);
+  const query = `${id ? 'Saved place' : plan}, ${destination}`;
+  const directions = `<span class="stop-directions">${external(googleDirections(query, id), 'Get directions')}</span>`;
+  if (!id && !curated) return `<div class="itinerary-stop-details"><strong>${escape(plan)}</strong>${directions}</div>`;
+  const url = id ? googlePlaceMap(id, query) : maps(query);
   return `<div class="itinerary-stop-details">
     <a href="${escape(url)}" target="_blank" rel="noopener" ${id ? `data-google-place="${id}"` : ''}>${id ? 'View saved place' : escape(plan)}</a>
     <span class="itinerary-stop-location" data-place-address>${escape(destination)}</span>
     ${id ? '<div class="itinerary-stop-credit"><small translate="no">Google Maps</small><small data-place-credits hidden></small></div>' : ''}
-    <details class="stop-photos" data-photo-place="${id || ''}" data-photo-name="${id ? '' : escape(plan)}" data-photo-destination="${escape(destination)}">
-      <summary>Browse photos</summary>
-      <div class="stop-photo-content"></div>
-    </details>
+    <div class="stop-actions">
+      ${directions}
+      <details class="stop-photos" data-photo-place="${id || ''}" data-photo-name="${id ? '' : escape(plan)}" data-photo-destination="${escape(destination)}">
+        <summary>Browse photos</summary>
+        <div class="stop-photo-content"></div>
+      </details>
+    </div>
   </div>`;
 }
 const keyFor = place => place.name.toLowerCase();
@@ -524,6 +536,10 @@ async function labelItineraryPlaces(container) {
         }
         if (place.formattedAddress) {
           link.parentElement.querySelector('[data-place-address]').textContent = place.formattedAddress;
+        }
+        const directionsDestination = [place.displayName, place.formattedAddress].filter(Boolean).join(', ');
+        if (directionsDestination) {
+          link.parentElement.querySelector('.stop-directions a').href = googleDirections(directionsDestination, link.dataset.googlePlace);
         }
         const credits = googlePlaceCredits(place.attributions ?? []);
         if (credits) {
