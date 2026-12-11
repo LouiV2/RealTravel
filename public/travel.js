@@ -53,7 +53,10 @@ function recordFor(place) {
 }
 
 function save(place, record) {
-  const next = new Map(records).set(keyFor(place), record);
+  saveTripRecords(new Map(records).set(keyFor(place), record));
+}
+
+function saveTripRecords(next) {
   localStorage.setItem('realtravel-v1', JSON.stringify([...next]));
   records = next;
 }
@@ -282,7 +285,10 @@ async function search(destination) {
   }
 }
 
-function showResult(place) {
+let displayedPlace;
+
+function showResult(place, scroll = true) {
+  displayedPlace = place;
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const topReviews = [...recordFor(place).reviews]
     .sort((a, b) => b.rating - a.rating)
@@ -332,7 +338,7 @@ function showResult(place) {
     renderReviews(place);
     reviews.scrollIntoView();
   };
-  results.scrollIntoView();
+  if (scroll) results.scrollIntoView();
 }
 
 function renderReviews(place) {
@@ -675,16 +681,73 @@ $('#search').onsubmit = event => {
 document.querySelectorAll('[data-place]').forEach(button => {
   button.onclick = () => search(button.dataset.place);
 });
-$('#profile-button').onclick = () => {
-  const trips = [...records.values()];
-  $('#saved').innerHTML = trips.length ? trips.map(trip => `<article class="card"><h3>${escape(trip.name)}</h3><p>${trip.plans.length} stops · ${trip.reviews.length} reviews · ${trip.treasures.length} finds</p><button class="outline" data-open="${escape(trip.name)}">Open trip</button></article>`).join('') : '<p>Your saved trips will appear here.</p>';
-  $('#saved').querySelectorAll('[data-open]').forEach(button => {
+const savedTrips = $('#saved');
+const clearTrips = $('#clear-trips');
+const tripStatus = $('#trip-status');
+
+function renderSavedTrips() {
+  savedTrips.innerHTML = records.size ? [...records].map(([key, trip]) => `
+    <article class="card">
+      <h3>${escape(trip.name)}</h3>
+      <p>${trip.plans.length} stops · ${trip.reviews.length} reviews · ${trip.treasures.length} finds</p>
+      <div class="trip-actions">
+        <button class="outline" type="button" data-open="${escape(trip.name)}">Open trip</button>
+        <button class="outline delete-trip" type="button" data-remove-trip="${escape(key)}" aria-label="Remove trip to ${escape(trip.name)}">Remove trip</button>
+      </div>
+    </article>`).join('') : '<p>Your saved trips will appear here.</p>';
+  clearTrips.hidden = !records.size;
+  savedTrips.querySelectorAll('[data-open]').forEach(button => {
     button.onclick = async () => {
       $('#profile').close();
       await search(button.dataset.open);
       $('#plot')?.click();
     };
   });
+  savedTrips.querySelectorAll('[data-remove-trip]').forEach(button => {
+    button.onclick = () => {
+      const key = button.dataset.removeTrip;
+      const trip = records.get(key);
+      if (!trip || !confirm(`Remove ${trip.name} from My Trips? This deletes its itinerary, reviews, photos, and finds from this browser.`)) return;
+      const next = new Map(records);
+      next.delete(key);
+      deleteTrips(next, `${trip.name} was removed.`);
+    };
+  });
+}
+
+function deleteTrips(next, message) {
+  const activeKey = displayedPlace && keyFor(displayedPlace);
+  const removedActiveTrip = records.has(activeKey) && !next.has(activeKey);
+  try {
+    saveTripRecords(next);
+  } catch {
+    tripStatus.textContent = 'Could not delete the saved trips. Please try again.';
+    tripStatus.hidden = false;
+    return;
+  }
+
+  if (removedActiveTrip) {
+    const place = displayedPlace;
+    const showingJourney = !journey.hidden;
+    const showingReviews = !reviews.hidden;
+    showResult(place, false);
+    if (showingJourney) renderJourney(place);
+    if (showingReviews) renderReviews(place);
+  }
+  renderSavedTrips();
+  tripStatus.textContent = message;
+  tripStatus.hidden = false;
+  tripStatus.focus();
+}
+
+clearTrips.onclick = () => {
+  if (!records.size || !confirm('Delete all trip history? This deletes every saved itinerary, review, photo, and find from this browser.')) return;
+  deleteTrips(new Map(), 'Trip history was deleted.');
+};
+
+$('#profile-button').onclick = () => {
+  tripStatus.hidden = true;
+  renderSavedTrips();
   $('#profile').showModal();
 };
 

@@ -75,6 +75,11 @@
     </section>
   </main>
   <footer><a class="brand" href="/">◈ RealTravel</a><span>Research, plan, and keep a record of your travels.</span><span id="server-message" role="status"></span></footer>
-  <dialog id="profile"><div class="dialog-heading"><h2>My trips</h2><form method="dialog"><button class="outline">Close</button></form></div><div id="saved"></div></dialog>
+  <dialog id="profile" aria-labelledby="profile-heading">
+    <div class="dialog-heading"><h2 id="profile-heading">My trips</h2><form method="dialog"><button class="outline">Close</button></form></div>
+    <div id="saved" class="stack"></div>
+    <button id="clear-trips" class="outline delete-trip" type="button" hidden>Delete trip history</button>
+    <p id="trip-status" role="status" tabindex="-1" hidden></p>
+  </dialog>
 </body>
 </html>
