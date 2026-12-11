@@ -25,6 +25,8 @@ const streetViewContexts = {
 const lastStreetViewLocations = new Map();
 let googleMapsEmbedApiKeyPromise;
 let googleMapsApiPromise;
+let googleGeocodingLibraryPromise;
+let googleMapsCallbackId = 0;
 let records;
 try {
   records = new Map(JSON.parse(localStorage.getItem('realtravel-v1') || '[]'));
@@ -78,55 +80,112 @@ function getGoogleMapsEmbedApiKey() {
   return googleMapsEmbedApiKeyPromise;
 }
 
+function withTimeout(promise, duration, message) {
+  let timeoutId;
+  const timeout = new Promise((resolve, reject) => {
+    timeoutId = setTimeout(() => reject(new Error(message)), duration);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
+}
+
 function loadGoogleMapsApi(apiKey) {
-  if (window.google && window.google.maps && window.google.maps.Geocoder) {
+  if (window.google && window.google.maps && window.google.maps.importLibrary) {
     return Promise.resolve(window.google.maps);
   }
   if (!googleMapsApiPromise) {
     googleMapsApiPromise = new Promise((resolve, reject) => {
-      const callbackName = 'realTravelGoogleMapsLoaded';
+      const callbackName = `realTravelGoogleMapsLoaded${++googleMapsCallbackId}`;
       const script = document.createElement('script');
-      window[callbackName] = () => {
+      let settled = false;
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        googleMapsApiPromise = null;
+        reject(new Error('Loading Google Maps timed out. Check that Maps JavaScript API is enabled and allowed for this key.'));
+      }, 10000);
+      const finish = (error, mapsApi) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
         delete window[callbackName];
-        if (window.google && window.google.maps && window.google.maps.Geocoder) {
-          resolve(window.google.maps);
-        } else {
+        if (error) {
           googleMapsApiPromise = null;
-          reject(new Error('Google Maps geocoding could not be loaded.'));
+          reject(error);
+        } else {
+          resolve(mapsApi);
         }
       };
-      script.onerror = () => {
-        delete window[callbackName];
-        googleMapsApiPromise = null;
-        reject(new Error('Google Maps geocoding could not be loaded.'));
+      window[callbackName] = () => {
+        if (settled) {
+          delete window[callbackName];
+          return;
+        }
+        const mapsApi = window.google && window.google.maps;
+        if (mapsApi && mapsApi.importLibrary) {
+          finish(null, mapsApi);
+        } else {
+          finish(new Error('Google Maps did not initialize. Check that Maps JavaScript API is enabled and allowed for this key.'));
+        }
       };
+      script.onerror = () => finish(new Error('Google Maps geocoding could not be loaded.'));
       script.async = true;
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=${callbackName}&loading=async`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=${callbackName}&loading=async&v=weekly`;
       document.head.append(script);
     });
   }
   return googleMapsApiPromise;
 }
 
+function loadGoogleMapsGeocodingLibrary(apiKey) {
+  if (!googleGeocodingLibraryPromise) {
+    googleGeocodingLibraryPromise = loadGoogleMapsApi(apiKey)
+      .then(mapsApi => withTimeout(
+        mapsApi.importLibrary('geocoding'),
+        10000,
+        'Loading Google Maps geocoding timed out. Check that Geocoding API is enabled and allowed for this key.'
+      ))
+      .then(library => {
+        if (typeof library.Geocoder !== 'function') {
+          throw new Error('Google Maps geocoding is unavailable. Check that Geocoding API is enabled and allowed for this key.');
+        }
+        return library;
+      })
+      .catch(error => {
+        googleGeocodingLibraryPromise = null;
+        throw error;
+      });
+  }
+  return googleGeocodingLibraryPromise;
+}
+
 async function geocodeStreetViewArea(area, place, apiKey) {
-  const mapsApi = await loadGoogleMapsApi(apiKey);
+  const library = await loadGoogleMapsGeocodingLibrary(apiKey);
   const address = `${area}, ${streetViewContext(place)}`;
-  return new Promise((resolve, reject) => {
-    new mapsApi.Geocoder().geocode({ address }, (results, status) => {
-      if (status === 'OK' && results.length) {
-        const location = results[0].geometry.location;
-        resolve(`${location.lat()},${location.lng()}`);
-      } else if (status === 'ZERO_RESULTS') {
-        reject(new Error(`Google Maps could not find "${area}" near ${streetViewContext(place)}.`));
-      } else if (status === 'REQUEST_DENIED') {
-        reject(new Error('Google denied the area search. Enable and allow Maps JavaScript API and Geocoding API for this key.'));
-      } else if (status === 'OVER_QUERY_LIMIT') {
-        reject(new Error('Google Maps area search has reached its quota limit.'));
-      } else {
-        reject(new Error(`Google Maps area search failed: ${status}.`));
-      }
-    });
-  });
+  let response;
+  try {
+    response = await withTimeout(
+      new library.Geocoder().geocode({ address }),
+      10000,
+      'Google Maps area search timed out. Check your connection and API settings.'
+    );
+  } catch (error) {
+    const reason = error && error.message ? error.message : String(error);
+    if (reason.includes('REQUEST_DENIED')) {
+      throw new Error('Google denied the area search. Enable and allow Maps JavaScript API and Geocoding API for this key.');
+    }
+    if (reason.includes('OVER_QUERY_LIMIT')) {
+      throw new Error('Google Maps area search has reached its quota limit.');
+    }
+    if (reason.includes('ZERO_RESULTS')) {
+      throw new Error(`Google Maps could not find "${area}" near ${streetViewContext(place)}.`);
+    }
+    throw new Error(reason);
+  }
+
+  const result = response && response.results && response.results[0];
+  if (!result) throw new Error(`Google Maps could not find "${area}" near ${streetViewContext(place)}.`);
+  const location = result.geometry.location;
+  return `${location.lat()},${location.lng()}`;
 }
 
 const results = $('#results');
@@ -303,7 +362,7 @@ async function loadStreetView(place, area = '') {
       ${external(maps(mapQuery), 'Open in Google Maps')}`;
     $('#street-view-area').addEventListener('focus', () => {
       getGoogleMapsEmbedApiKey()
-        .then(key => key && loadGoogleMapsApi(key))
+        .then(key => key && loadGoogleMapsGeocodingLibrary(key))
         .catch(error => {
           const status = $('#street-view-search-status');
           status.textContent = error.message || 'Google Maps geocoding could not be loaded.';
