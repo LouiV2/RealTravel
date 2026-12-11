@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('node:path');
 const { destinations } = require('./destinations');
+const { getWeather } = require('./weather');
 
 const app = express();
 app.disable('x-powered-by');
@@ -62,6 +63,27 @@ app.get('/api/advisories', async (req, res) => {
   }
 });
 
+const destinationNamePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&-]*$/u;
+
+app.get('/api/weather', async (req, res) => {
+  const { destination, country = '' } = req.query;
+  if (typeof destination !== 'string' || typeof country !== 'string' ||
+      !destinationNamePattern.test(destination.trim()) || (country && !destinationNamePattern.test(country.trim()))) {
+    return res.status(400).json({ error: 'Enter a valid destination for weather.' });
+  }
+  if (destination.length > 80 || country.length > 80) {
+    return res.status(413).json({ error: 'Weather destination is too long.' });
+  }
+
+  try {
+    const weather = await getWeather(destination.trim(), country.trim());
+    if (!weather) return res.status(404).json({ error: 'Weather location not found. Try a city and country, such as Madrid, Spain.' });
+    res.set('Cache-Control', 'public, max-age=300').json(weather);
+  } catch {
+    res.status(503).json({ error: 'Weather is temporarily unavailable. Please try again.' });
+  }
+});
+
 app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   const query = req.body?.destination;
   if (typeof query !== 'string' || !query.trim()) {
@@ -72,7 +94,7 @@ app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   if (query.length > 80) {
     return res.status(413).json({ error: 'Keep the destination under 81 characters.' });
   }
-  if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&-]*$/u.test(name)) {
+  if (!destinationNamePattern.test(name)) {
     return res.status(400).json({ error: 'Enter a city or country name using standard punctuation.' });
   }
 

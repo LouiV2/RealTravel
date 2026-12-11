@@ -89,6 +89,37 @@ test('returns destination data and supports other destinations', async () => {
   assert.equal(unlisted.sampleReviews, undefined);
 });
 
+test('returns current weather and a forecast for a qualified destination', async t => {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url.hostname === 'geocoding-api.open-meteo.com') {
+      if (url.searchParams.get('name') !== 'Paris') return Promise.resolve(Response.json({}));
+      return Promise.resolve(Response.json({ results: [
+        { name: 'Paris', country: 'United States', latitude: 33.66, longitude: -95.55 },
+        { name: 'Paris', country: 'France', latitude: 48.85, longitude: 2.35 }
+      ] }));
+    }
+    if (url.hostname === 'api.open-meteo.com') {
+      assert.equal(url.searchParams.get('latitude'), '48.85');
+      assert.equal(url.searchParams.get('timezone'), 'auto');
+      return Promise.resolve(Response.json({
+        current: { temperature_2m: 12, weather_code: 3 },
+        daily: { time: ['2026-12-11'], weather_code: [3], temperature_2m_max: [14], temperature_2m_min: [8] }
+      }));
+    }
+    return originalFetch(url, options);
+  });
+  assert.equal((await fetch(base + '/api/weather')).status, 400);
+  assert.equal((await fetch(base + '/api/weather?destination=Unknown')).status, 404);
+  const result = await fetch(base + '/api/weather?destination=Paris%20France');
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), {
+    location: 'Paris, France',
+    current: { temperature: 12, code: 3 },
+    forecast: [{ date: '2026-12-11', code: 3, high: 14, low: 8 }]
+  });
+});
+
 test('provides sample prices and reviews for each featured destination', async () => {
   const html = await (await fetch(base)).text();
   const featuredNames = [...html.matchAll(/data-place="([^"]+)"/g)].map(match => match[1]);

@@ -528,7 +528,65 @@ async function labelItineraryPlaces(container) {
   }
 }
 
-function renderJourney(place, selectedCategory = 'All') {
+function weatherDescription(code) {
+  if (code === 0) return 'Clear';
+  if (code === 1 || code === 2) return 'Partly cloudy';
+  if (code === 3) return 'Overcast';
+  if (code === 45 || code === 48) return 'Fog';
+  if ([51, 53, 55, 56, 57].includes(code)) return 'Drizzle';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'Rain';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'Snow';
+  if ([95, 96, 99].includes(code)) return 'Thunderstorms';
+  return 'Conditions unavailable';
+}
+
+function setupJourneyWeather(place, enabled) {
+  const toggle = $('#journey-weather-toggle');
+  const panel = $('#journey-weather');
+  const content = $('#journey-weather-content');
+  const layout = panel.parentElement;
+  let weatherRequest;
+
+  const temperature = value => Number.isFinite(value) ? `${Math.round(value)}°C` : '—';
+  const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
+
+  async function updateWeather() {
+    weatherRequest?.abort();
+    panel.hidden = !toggle.checked;
+    layout.classList.toggle('with-weather', toggle.checked);
+    if (!toggle.checked) return;
+
+    const request = new AbortController();
+    weatherRequest = request;
+    content.innerHTML = '<p role="status">Loading weather…</p>';
+    const params = new URLSearchParams({ destination: place.name, country: place.country || '' });
+    try {
+      const response = await fetch(`/api/weather?${params}`, { signal: request.signal });
+      const weather = await response.json();
+      if (!response.ok) throw new Error(weather.error);
+      if (request.signal.aborted || !content.isConnected) return;
+      content.innerHTML = `
+        <p>${escape(weather.location)}</p>
+        <p class="weather-now"><strong>${temperature(weather.current.temperature)}</strong> ${weatherDescription(weather.current.code)}</p>
+        <ul class="weather-forecast" aria-label="Three-day forecast">${weather.forecast.map(({ date, code, high, low }) => `
+          <li><time datetime="${escape(date)}">${dayFormat.format(new Date(date))}</time>
+            <span>${weatherDescription(code)}</span><span>${temperature(low)} to ${temperature(high)}</span></li>
+        `).join('')}</ul>
+        <a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo</a>`;
+    } catch (error) {
+      if (request.signal.aborted || !content.isConnected) return;
+      content.innerHTML = `<p role="status">${escape(error.message || 'Weather could not be loaded.')}</p><button class="outline" type="button">Try again</button>`;
+      content.querySelector('button').onclick = updateWeather;
+    }
+  }
+
+  toggle.checked = enabled;
+  toggle.onchange = updateWeather;
+  if (enabled) updateWeather();
+  return toggle;
+}
+
+function renderJourney(place, selectedCategory = 'All', showWeather = false) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
@@ -540,12 +598,26 @@ function renderJourney(place, selectedCategory = 'All') {
       <button id="save-journey" type="button" ${journeySaved ? 'disabled' : ''}>${journeySaved ? 'Journey saved' : 'Save my journey'}</button>
     </div>
     <p id="save-journey-status" role="status"></p>
-    <div class="split">
-      <div class="stack">
-        <article class="card"><h3>Get your bearings</h3>
+    <div class="split journey-layout">
+        <article class="card journey-map"><h3>Get your bearings</h3>
           <iframe title="Google Maps view of ${escape(place.name)}" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&amp;output=embed"></iframe>
-          ${external(maps(fullName), 'Open in Google Maps')}
+          <div class="trip-actions">
+            ${external(maps(fullName), 'Open in Google Maps')}
+            <label class="weather-toggle"><input type="checkbox" id="journey-weather-toggle" aria-controls="journey-weather"> Show weather</label>
+          </div>
         </article>
+        <article id="journey-weather" class="card" hidden>
+          <h3>Current weather</h3>
+          <div id="journey-weather-content"></div>
+        </article>
+        <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
+          ${record.plans.length ? `<ol>${record.plans.map((plan, index) => `<li><p>${itineraryStop(plan)} <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button></p></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
+          <form id="stop" class="stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
+          <p>Saved privately on this device. Share a copy when you choose.</p>
+          ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
+          <p id="share-status" role="status" hidden></p>
+        </article>
+      <div class="stack journey-details">
         <article class="card stack"><h3>Google Street View</h3>
           <div id="street-view"><p role="status">Loading Street View…</p></div>
         </article>
@@ -563,16 +635,8 @@ function renderJourney(place, selectedCategory = 'All') {
           <form id="treasure" class="stack"><label>Your local find<input name="note" maxlength="240" required></label><button>Save find</button></form>
         </article>
       </div>
-      <div class="stack">
-        <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
-          ${record.plans.length ? `<ol>${record.plans.map((plan, index) => `<li><p>${itineraryStop(plan)} <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button></p></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
-          <form id="stop" class="stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
-          <p>Saved privately on this device. Share a copy when you choose.</p>
-          ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
-          <p id="share-status" role="status" hidden></p>
-        </article>
-      </div>
     </div>`;
+  const weatherToggle = setupJourneyWeather(place, showWeather);
   loadStreetView(place);
   labelItineraryPlaces($('#my-itinerary'));
 
@@ -598,7 +662,7 @@ function renderJourney(place, selectedCategory = 'All') {
   const commit = (patch, source) => {
     try {
       save(place, { ...recordFor(place), ...patch });
-      renderJourney(place, categoryField.value);
+      renderJourney(place, categoryField.value, weatherToggle.checked);
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
       alert('Your device is out of storage. Try saving a smaller photo.');
