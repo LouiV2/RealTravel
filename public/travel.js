@@ -540,15 +540,38 @@ function weatherDescription(code) {
   return 'Conditions unavailable';
 }
 
+let journeyWeatherUnit = 'F';
+
 function setupJourneyWeather(place, enabled) {
   const toggle = $('#journey-weather-toggle');
   const panel = $('#journey-weather');
   const content = $('#journey-weather-content');
+  const unit = $('#journey-weather-unit');
   const layout = panel.parentElement;
   let weatherRequest;
+  let forecast;
 
-  const temperature = value => Number.isFinite(value) ? `${Math.round(value)}°C` : '—';
+  const temperature = value => Number.isFinite(value)
+    ? `${Math.round(unit.value === 'F' ? value * 9 / 5 + 32 : value)}°${unit.value}`
+    : '—';
   const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' });
+
+  function renderForecast(weather) {
+    content.innerHTML = `
+      <p>${escape(weather.location)}</p>
+      <p class="weather-now"><strong>${temperature(weather.current.temperature)}</strong> ${weatherDescription(weather.current.code)}</p>
+      <ul class="weather-forecast" aria-label="Three-day forecast">${weather.forecast.map(({ date, code, high, low }) => `
+        <li><time datetime="${escape(date)}">${dayFormat.format(new Date(date))}</time>
+          <span>${weatherDescription(code)}</span><span>${temperature(low)} to ${temperature(high)}</span></li>
+      `).join('')}</ul>
+      <a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo</a>`;
+  }
+
+  unit.value = journeyWeatherUnit;
+  unit.onchange = () => {
+    journeyWeatherUnit = unit.value;
+    if (forecast) renderForecast(forecast);
+  };
 
   async function updateWeather() {
     weatherRequest?.abort();
@@ -558,6 +581,7 @@ function setupJourneyWeather(place, enabled) {
 
     const request = new AbortController();
     weatherRequest = request;
+    forecast = null;
     content.innerHTML = '<p role="status">Loading weather…</p>';
     const params = new URLSearchParams({ destination: place.name, country: place.country || '' });
     try {
@@ -565,14 +589,8 @@ function setupJourneyWeather(place, enabled) {
       const weather = await response.json();
       if (!response.ok) throw new Error(weather.error);
       if (request.signal.aborted || !content.isConnected) return;
-      content.innerHTML = `
-        <p>${escape(weather.location)}</p>
-        <p class="weather-now"><strong>${temperature(weather.current.temperature)}</strong> ${weatherDescription(weather.current.code)}</p>
-        <ul class="weather-forecast" aria-label="Three-day forecast">${weather.forecast.map(({ date, code, high, low }) => `
-          <li><time datetime="${escape(date)}">${dayFormat.format(new Date(date))}</time>
-            <span>${weatherDescription(code)}</span><span>${temperature(low)} to ${temperature(high)}</span></li>
-        `).join('')}</ul>
-        <a class="weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo</a>`;
+      forecast = weather;
+      renderForecast(forecast);
     } catch (error) {
       if (request.signal.aborted || !content.isConnected) return;
       content.innerHTML = `<p role="status">${escape(error.message || 'Weather could not be loaded.')}</p><button class="outline" type="button">Try again</button>`;
@@ -607,7 +625,14 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
           </div>
         </article>
         <article id="journey-weather" class="card" hidden>
-          <h3>Current weather</h3>
+          <div class="actions weather-heading">
+            <h3>Current weather</h3>
+            <label class="sr" for="journey-weather-unit">Temperature unit</label>
+            <select id="journey-weather-unit">
+              <option value="F">Fahrenheit (°F)</option>
+              <option value="C">Celsius (°C)</option>
+            </select>
+          </div>
           <div id="journey-weather-content"></div>
         </article>
         <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
