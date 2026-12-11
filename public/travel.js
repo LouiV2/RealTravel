@@ -21,18 +21,26 @@ function googleDirections(destination, placeId) {
   return url.href;
 }
 
-function itineraryStop(plan, destination, curated = false) {
+function itineraryDirections(plan, destination) {
   const id = googlePlaceStop.exec(plan)?.[1];
   const query = `${id ? 'Saved place' : plan}, ${destination}`;
-  const directions = `<span class="stop-directions">${external(googleDirections(query, id), 'Get directions')}</span>`;
-  if (!id && !curated) return `<div class="itinerary-stop-details"><strong>${escape(plan)}</strong>${directions}</div>`;
+  return `<span class="stop-directions">${external(googleDirections(query, id), 'Get directions')}</span>`;
+}
+
+function itineraryStop(plan, destination, { curated = false, canZoom = false } = {}) {
+  const id = googlePlaceStop.exec(plan)?.[1];
+  const query = `${id ? 'Saved place' : plan}, ${destination}`;
+  const mapAction = canZoom
+    ? `<button type="button" class="outline" data-map-stop="${escape(plan)}" aria-controls="journey-map-frame" aria-pressed="false">Zoom in on map</button>`
+    : itineraryDirections(plan, destination);
+  if (!id && !curated) return `<div class="itinerary-stop-details"><strong>${escape(plan)}</strong><div class="stop-actions">${mapAction}</div></div>`;
   const url = id ? googlePlaceMap(id, query) : maps(query);
   return `<div class="itinerary-stop-details">
     <a href="${escape(url)}" target="_blank" rel="noopener" ${id ? `data-google-place="${id}"` : ''}>${id ? 'View saved place' : escape(plan)}</a>
     <span class="itinerary-stop-location" data-place-address>${escape(destination)}</span>
     ${id ? '<div class="itinerary-stop-credit"><small translate="no">Google Maps</small><small data-place-credits hidden></small></div>' : ''}
     <div class="stop-actions">
-      ${directions}
+      ${mapAction}
       <div class="stop-photos" data-photo-place="${id || ''}" data-photo-name="${id ? '' : escape(plan)}" data-photo-destination="${escape(destination)}">
         <button class="outline" type="button" aria-expanded="false">Browse photos</button>
         <div class="stop-photo-content" hidden></div>
@@ -540,7 +548,7 @@ async function labelItineraryPlaces(container) {
         const directionsDestination = [place.displayName, place.formattedAddress].filter(Boolean).join(', ');
         if (directionsDestination) {
           link.dataset.mapQuery = directionsDestination;
-          link.parentElement.querySelector('.stop-directions a').href = googleDirections(directionsDestination, link.dataset.googlePlace);
+          link.closest('.itinerary-stop-box').querySelector('.stop-directions a').href = googleDirections(directionsDestination, link.dataset.googlePlace);
         }
         const credits = googlePlaceCredits(place.attributions ?? []);
         if (credits) {
@@ -845,9 +853,9 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
           <section class="itinerary-panel stack" aria-labelledby="itinerary-stops-heading">
             <h4 id="itinerary-stops-heading">Saved stops</h4>
             ${record.plans.length ? `<ol class="itinerary-stops">${record.plans.map((plan, index) => `<li>
-              <div class="itinerary-stop-box">${itineraryStop(plan, fullName, curatedStops.has(plan))}
+              <div class="itinerary-stop-box">${itineraryStop(plan, fullName, { curated: curatedStops.has(plan), canZoom: true })}
                 <div class="trip-actions">
-                  <button type="button" class="outline" data-map-stop="${escape(plan)}" aria-controls="journey-map-frame" aria-pressed="false">Zoom in on map</button>
+                  ${itineraryDirections(plan, fullName)}
                   <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button>
                 </div>
               </div></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
