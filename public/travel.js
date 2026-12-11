@@ -904,7 +904,10 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
               <label>From<select name="from" required disabled></select></label>
               <label>To<select name="to" required disabled></select></label>
             </div>
-            <button type="submit" disabled>Convert</button>
+            <div class="trip-actions">
+              <button type="submit" disabled>Convert</button>
+              <button type="button" name="swap" class="outline" disabled>Swap currencies</button>
+            </div>
             <p class="currency-result" role="status">Finding currencies…</p>
           </form>
           <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>

@@ -1,8 +1,8 @@
 const currencyPreferenceKey = 'realtravel-home-currency';
 
 async function setupCurrencyConverter(form, place) {
-  const { amount, from, to } = form.elements;
-  const submit = form.querySelector('button');
+  const { amount, from, to, swap } = form.elements;
+  const submit = form.querySelector('[type="submit"]');
   const result = form.querySelector('[role="status"]');
   const displayNames = new Intl.DisplayNames(navigator.languages, { type: 'currency' });
   const displayDate = new Intl.DateTimeFormat(navigator.languages, { dateStyle: 'medium', timeZone: 'UTC' });
@@ -10,7 +10,12 @@ async function setupCurrencyConverter(form, place) {
 
   async function convert() {
     rateRequest?.abort();
-    if (!from.value || !to.value || !form.checkValidity()) return;
+    swap.disabled = !from.value || !to.value;
+    if (swap.disabled) return;
+    if (!form.checkValidity()) {
+      result.textContent = 'Enter a valid amount to convert.';
+      return;
+    }
     const request = new AbortController();
     rateRequest = request;
     const source = from.value;
@@ -53,6 +58,10 @@ async function setupCurrencyConverter(form, place) {
     convert();
   };
   to.onchange = convert;
+  swap.onclick = () => {
+    [from.value, to.value] = [to.value, from.value];
+    convert();
+  };
 
   try {
     const region = new Intl.Locale(navigator.language).region ?? '';
