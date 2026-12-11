@@ -110,8 +110,8 @@ textarea{min-height:95px;resize:vertical}
 .journey-details{grid-area:details}
 #journey-weather{grid-area:weather}
 .journey-plan{grid-area:itinerary}
-.itinerary-heading{gap:.5rem}
-.itinerary-heading h3{margin-bottom:0}
+#itinerary-map-status:empty{display:none}
+.itinerary-stop-box [data-map-stop][aria-pressed=true]{background:var(--green);color:#fff}
 .currency-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .currency-pair select{width:100%;min-width:0}
 .currency-result,.currency-source{margin:0}

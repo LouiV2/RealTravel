@@ -539,6 +539,7 @@ async function labelItineraryPlaces(container) {
         }
         const directionsDestination = [place.displayName, place.formattedAddress].filter(Boolean).join(', ');
         if (directionsDestination) {
+          link.dataset.mapQuery = directionsDestination;
           link.parentElement.querySelector('.stop-directions a').href = googleDirections(directionsDestination, link.dataset.googlePlace);
         }
         const credits = googlePlaceCredits(place.attributions ?? []);
@@ -727,9 +728,77 @@ function setupJourneyWeather(place, enabled) {
   return panel;
 }
 
-function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '', mapZoomed = false } = {}) {
+function journeyMapUrl(query, zoom) {
+  const url = new URL('https://maps.google.com/maps');
+  url.search = new URLSearchParams({ q: query, output: 'embed' });
+  if (zoom) url.searchParams.set('z', zoom);
+  return url.href;
+}
+
+function setupItineraryMap(itinerary, destination, initialStop) {
+  const frame = $('#journey-map-frame');
+  const reset = $('#itinerary-map-reset');
+  const status = $('#itinerary-map-status');
+  const buttons = [...itinerary.querySelectorAll('[data-map-stop]')];
+  let selectedStop = '';
+  let selection = 0;
+
+  async function showStop(button, scroll = true) {
+    const version = ++selection;
+    const plan = button.dataset.mapStop;
+    const id = googlePlaceStop.exec(plan)?.[1];
+    let url;
+    status.textContent = '';
+
+    if (id) {
+      const link = button.closest('.itinerary-stop-box').querySelector('[data-google-place]');
+      try {
+        const apiKey = await getGoogleMapsEmbedApiKey();
+        if (apiKey) {
+          const embed = new URL('https://www.google.com/maps/embed/v1/place');
+          embed.search = new URLSearchParams({ key: apiKey, q: `place_id:${id}`, zoom: '17' });
+          url = embed.href;
+        }
+      } catch {
+        // Try the place's display name and address if the API key cannot be loaded.
+      }
+      if (!url && link.dataset.mapQuery) url = journeyMapUrl(link.dataset.mapQuery, '17');
+    } else {
+      url = journeyMapUrl(`${plan}, ${destination}`, '17');
+    }
+
+    if (version !== selection || !frame.isConnected) return;
+    if (!url) {
+      status.textContent = 'This stop could not be opened in the embedded map. Use its Google Maps link.';
+      if (scroll) status.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    selectedStop = plan;
+    frame.src = url;
+    reset.hidden = false;
+    buttons.forEach(control => control.setAttribute('aria-pressed', String(control === button)));
+    if (scroll) frame.scrollIntoView({ block: 'nearest' });
+  }
+
+  reset.onclick = () => {
+    selection++;
+    selectedStop = '';
+    frame.src = journeyMapUrl(destination);
+    status.textContent = '';
+    reset.hidden = true;
+    buttons.forEach(button => button.setAttribute('aria-pressed', 'false'));
+    frame.focus({ preventScroll: true });
+  };
+  buttons.forEach(button => {
+    button.onclick = () => showStop(button);
+  });
+  const initialButton = buttons.find(button => button.dataset.mapStop === initialStop);
+  if (initialButton) showStop(initialButton, false);
+  return () => selectedStop;
+}
+
+function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '', mapStop = '' } = {}) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
-  const mapUrl = () => `https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&output=embed${mapZoomed ? '&z=17' : ''}`;
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
   const curatedStops = new Set(place.activities.map(([, name]) => name));
@@ -743,11 +812,13 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
     <p id="save-journey-status" role="status"></p>
     <div class="split journey-layout">
         <article class="card journey-map"><h3>Get your bearings</h3>
-          <iframe id="journey-map-frame" title="Google Maps view of ${escape(place.name)}" loading="lazy" src="${escape(mapUrl())}"></iframe>
+          <iframe id="journey-map-frame" title="Google Maps view of ${escape(place.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${escape(journeyMapUrl(fullName))}"></iframe>
           <div class="trip-actions">
             ${external(maps(fullName), 'Open in Google Maps')}
+            <button class="outline" id="itinerary-map-reset" type="button" hidden>Show destination overview</button>
             <button class="outline" type="button" id="journey-weather-toggle" aria-expanded="false" aria-controls="journey-weather">Show weather</button>
           </div>
+          <p id="itinerary-map-status" role="status"></p>
         </article>
         <article id="journey-weather" class="card" hidden>
           <div class="actions weather-heading">
@@ -761,16 +832,15 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
           <div id="journey-weather-content"></div>
         </article>
         <div class="stack journey-plan">
-        <article id="my-itinerary" class="card stack">
-          <div class="actions itinerary-heading">
-            <h3>My itinerary</h3>
-            <button id="itinerary-map-zoom" class="outline" type="button" aria-controls="journey-map-frame">${mapZoomed ? 'Zoom out on map' : 'Zoom in on map'}</button>
-          </div>
+        <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
           <section class="itinerary-panel stack" aria-labelledby="itinerary-stops-heading">
             <h4 id="itinerary-stops-heading">Saved stops</h4>
             ${record.plans.length ? `<ol class="itinerary-stops">${record.plans.map((plan, index) => `<li>
               <div class="itinerary-stop-box">${itineraryStop(plan, fullName, curatedStops.has(plan))}
-                <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button>
+                <div class="trip-actions">
+                  <button type="button" class="outline" data-map-stop="${escape(plan)}" aria-controls="journey-map-frame" aria-pressed="false">Zoom in on map</button>
+                  <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button>
+                </div>
               </div></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
           </section>
           <form id="stop" class="itinerary-panel stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
@@ -820,17 +890,10 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
       </div>
     </div>`;
   const weatherPanel = setupJourneyWeather(place, showWeather);
-  const mapFrame = $('#journey-map-frame');
-  const mapZoomButton = $('#itinerary-map-zoom');
-  mapZoomButton.onclick = () => {
-    mapZoomed = !mapZoomed;
-    mapFrame.src = mapUrl();
-    mapZoomButton.textContent = mapZoomed ? 'Zoom out on map' : 'Zoom in on map';
-    mapFrame.scrollIntoView({ block: 'nearest' });
-  };
   setupCurrencyConverter($('#currency-converter'), place);
   loadStreetView(place);
   const itinerary = $('#my-itinerary');
+  const selectedMapStop = setupItineraryMap(itinerary, fullName, mapStop);
   labelItineraryPlaces(itinerary);
   setupStopPhotos(itinerary);
 
@@ -860,7 +923,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
     try {
       save(place, { ...recordFor(place), ...patch });
       renderJourney(place, {
-        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery, mapZoomed
+        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery, mapStop: selectedMapStop()
       });
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
