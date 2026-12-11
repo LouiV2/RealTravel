@@ -698,13 +698,9 @@ function weatherDescription(code) {
 
 let journeyWeatherUnit = 'F';
 
-function setupJourneyWeather(place, enabled) {
-  const toggle = $('#journey-weather-toggle');
-  const panel = $('#journey-weather');
+function setupJourneyWeather(place) {
   const content = $('#journey-weather-content');
   const unit = $('#journey-weather-unit');
-  const layout = panel.parentElement;
-  let weatherRequest;
   let forecast;
 
   const temperature = value => Number.isFinite(value)
@@ -730,38 +726,23 @@ function setupJourneyWeather(place, enabled) {
   };
 
   async function updateWeather() {
-    weatherRequest?.abort();
-    panel.hidden = !enabled;
-    toggle.setAttribute('aria-expanded', String(enabled));
-    toggle.textContent = enabled ? 'Hide weather' : 'Show weather';
-    layout.classList.toggle('with-weather', enabled);
-    if (!enabled) return;
-
-    const request = new AbortController();
-    weatherRequest = request;
-    forecast = null;
     content.innerHTML = '<p role="status">Loading weather…</p>';
     const params = new URLSearchParams({ destination: place.name, country: place.country || '' });
     try {
-      const response = await fetch(`/api/weather?${params}`, { signal: request.signal });
+      const response = await fetch(`/api/weather?${params}`);
       const weather = await response.json();
       if (!response.ok) throw new Error(weather.error);
-      if (request.signal.aborted || !content.isConnected) return;
+      if (!content.isConnected) return;
       forecast = weather;
       renderForecast(forecast);
     } catch (error) {
-      if (request.signal.aborted || !content.isConnected) return;
+      if (!content.isConnected) return;
       content.innerHTML = `<p role="status">${escape(error.message || 'Weather could not be loaded.')}</p><button class="outline" type="button">Try again</button>`;
       content.querySelector('button').onclick = updateWeather;
     }
   }
 
-  toggle.onclick = () => {
-    enabled = !enabled;
-    updateWeather();
-  };
-  if (enabled) updateWeather();
-  return panel;
+  return updateWeather();
 }
 
 function journeyMapUrl(query, zoom) {
@@ -841,7 +822,7 @@ function setupJourneyMap(destination, initialTarget, showStreetView) {
   return { selectedTarget: () => selectedTarget, syncButtons };
 }
 
-function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '', mapTarget = null } = {}) {
+function renderJourney(place, { category = 'All', activityQuery = '', mapTarget = null } = {}) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
@@ -860,11 +841,10 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
           <div class="trip-actions">
             ${external(maps(fullName), 'Open in Google Maps')}
             <button class="outline" id="itinerary-map-reset" type="button" hidden>Show destination overview</button>
-            <button class="outline" type="button" id="journey-weather-toggle" aria-expanded="false" aria-controls="journey-weather">Show weather</button>
           </div>
           <p id="itinerary-map-status" role="status"></p>
         </article>
-        <article id="journey-weather" class="card" hidden>
+        <article id="journey-weather" class="card">
           <div class="actions weather-heading">
             <h3>Current weather</h3>
             <label class="sr" for="journey-weather-unit">Temperature unit</label>
@@ -933,7 +913,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
         </article>
       </div>
     </div>`;
-  const weatherPanel = setupJourneyWeather(place, showWeather);
+  setupJourneyWeather(place);
   setupCurrencyConverter($('#currency-converter'), place);
   const showStreetView = setupStreetView(place);
   const itinerary = $('#my-itinerary');
@@ -969,7 +949,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
       const target = journeyMap.selectedTarget();
       const removedTarget = target && patch.plans && record.plans.includes(target.plan) && !patch.plans.includes(target.plan);
       renderJourney(place, {
-        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery,
+        category: categoryField.value, activityQuery,
         mapTarget: removedTarget ? null : target
       });
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
