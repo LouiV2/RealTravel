@@ -33,10 +33,10 @@ function itineraryStop(plan, destination, curated = false) {
     ${id ? '<div class="itinerary-stop-credit"><small translate="no">Google Maps</small><small data-place-credits hidden></small></div>' : ''}
     <div class="stop-actions">
       ${directions}
-      <details class="stop-photos" data-photo-place="${id || ''}" data-photo-name="${id ? '' : escape(plan)}" data-photo-destination="${escape(destination)}">
-        <summary>Browse photos</summary>
-        <div class="stop-photo-content"></div>
-      </details>
+      <div class="stop-photos" data-photo-place="${id || ''}" data-photo-name="${id ? '' : escape(plan)}" data-photo-destination="${escape(destination)}">
+        <button class="outline" type="button" aria-expanded="false">Browse photos</button>
+        <div class="stop-photo-content" hidden></div>
+      </div>
     </div>
   </div>`;
 }
@@ -627,24 +627,33 @@ function renderStopPhotos(content, place) {
   showPhoto();
 }
 
+let stopPhotoPanelId = 0;
+
 function setupStopPhotos(container) {
   for (const gallery of container.querySelectorAll('[data-photo-place]')) {
+    const button = gallery.querySelector('button');
     const content = gallery.querySelector('.stop-photo-content');
+    content.id = `stop-photo-panel-${++stopPhotoPanelId}`;
+    button.setAttribute('aria-controls', content.id);
     let request = 0;
-    gallery.addEventListener('toggle', async () => {
+    button.onclick = async () => {
       const version = ++request;
+      const open = content.hidden;
+      content.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+      button.textContent = open ? 'Hide photos' : 'Browse photos';
       content.replaceChildren();
-      if (!gallery.open) return;
+      if (!open) return;
       content.innerHTML = '<p role="status">Loading photos…</p>';
       try {
         const place = await getStopPhotos(gallery.dataset);
-        if (gallery.isConnected && gallery.open && version === request) renderStopPhotos(content, place);
+        if (gallery.isConnected && version === request) renderStopPhotos(content, place);
       } catch {
-        if (gallery.open && version === request) {
+        if (gallery.isConnected && version === request) {
           content.innerHTML = '<p role="status">Photos could not be loaded. You can still browse this stop in Google Maps.</p>';
         }
       }
-    });
+    };
   }
 }
 

@@ -96,7 +96,12 @@ textarea{min-height:95px;resize:vertical}
 .activity-search #clear-activity-search{justify-self:start}
 .journey-heading{margin-bottom:1rem}
 .journey-heading h2{margin-bottom:0}
-.journey-heading button:disabled{cursor:default;background:#e8efe1;color:var(--ink)}
+#journey :is(button:not(:disabled),a.outline):is(:hover,:focus,:active),
+#journey button:is([aria-pressed=true],[aria-expanded=true]),
+.stop-photos > button[aria-expanded=true]{
+  background:var(--lime);color:var(--ink);border-color:var(--green);filter:none
+}
+#journey :is(#save-journey,[data-add],[data-place-stop]):disabled{cursor:default;background:#e8efe1;color:var(--ink);filter:none}
 #save-journey-status:empty{margin:0}
 .stack label{display:grid;gap:.3rem}
 .street-view-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.5rem}
@@ -111,7 +116,6 @@ textarea{min-height:95px;resize:vertical}
 #journey-weather{grid-area:weather}
 .journey-plan{grid-area:itinerary}
 #itinerary-map-status:empty{display:none}
-.itinerary-stop-box [data-map-stop][aria-pressed=true]{background:var(--green);color:#fff}
 .currency-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .currency-pair select{width:100%;min-width:0}
 .currency-result,.currency-source{margin:0}
@@ -123,11 +127,10 @@ textarea{min-height:95px;resize:vertical}
 .itinerary-stop-details > a{font-weight:700}
 .itinerary-stop-location,.itinerary-stop-credit{color:var(--muted)}
 .itinerary-stop-credit small[translate=no]{white-space:nowrap}
-.itinerary-stop-details:has(.stop-photos[open]){flex-basis:100%}
+.itinerary-stop-details:has(.stop-photos > button[aria-expanded=true]){flex-basis:100%}
 .stop-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem .75rem}
-.stop-actions .stop-photos[open]{flex-basis:100%}
-.stop-directions .outline{padding-inline:.65rem}
-.stop-photos summary{width:max-content;max-width:100%;padding-block:.45rem;cursor:pointer;font-weight:700}
+.stop-photos:has(> button[aria-expanded=true]){flex-basis:100%}
+.stop-directions .outline,.stop-photos > button{padding-inline:.65rem}
 .stop-photo-content{margin-top:.4rem}
 .stop-photo-frame{margin:0}
 .stop-photo-frame img{display:block;width:100%;max-height:320px;aspect-ratio:4/3;object-fit:contain;border-radius:6px;background:#e8efe1}
