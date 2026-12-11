@@ -450,7 +450,28 @@ function loadStreetView(place) {
   return showStreetView();
 }
 
-function renderJourney(place) {
+const activitySearchTerms = {
+  All: 'things to do',
+  Attractions: 'tourist attractions and museums',
+  Parks: 'parks and gardens',
+  Beaches: 'beaches',
+  Activities: 'outdoor activities and tours',
+  Food: 'restaurants and local food'
+};
+
+async function searchGoogleActivities(query) {
+  const apiKey = await getGoogleMapsEmbedApiKey();
+  if (!apiKey) throw new Error('Google Places is unavailable.');
+  const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
+  const { places } = await withTimeout(Place.searchByText({
+    textQuery: query,
+    fields: ['id', 'displayName', 'formattedAddress'],
+    maxResultCount: 8
+  }), 10000, 'Google Places search timed out.');
+  return places.filter(place => place.displayName);
+}
+
+function renderJourney(place, selectedCategory = 'All') {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
   journey.hidden = false;
@@ -467,8 +488,10 @@ function renderJourney(place) {
         </article>
         <article class="card"><h3>Things to do</h3>
           <label for="category">Category</label>
-          <select id="category">${['All', 'Attractions', 'Parks', 'Beaches', 'Activities', 'Food'].map(category => `<option>${category}</option>`).join('')}</select>
+          <select id="category">${Object.keys(activitySearchTerms).map(category => `<option>${category}</option>`).join('')}</select>
           <div id="activities" class="stack"></div>
+          <div id="google-activities"></div>
+          <div id="activity-search-links" class="actions"></div>
         </article>
         <article class="card stack">
           <h3>Treasure finds</h3>
@@ -489,10 +512,16 @@ function renderJourney(place) {
     </div>`;
   loadStreetView(place);
 
+  const categoryField = $('#category');
+  categoryField.value = selectedCategory;
+  const curatedActivities = $('#activities');
+  const googleActivities = $('#google-activities');
+  const activitySearchLinks = $('#activity-search-links');
+  let activityRequest = 0;
   const commit = (patch, source) => {
     try {
       save(place, { ...recordFor(place), ...patch });
-      renderJourney(place);
+      renderJourney(place, categoryField.value);
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
       alert('Your device is out of storage. Try saving a smaller photo.');
@@ -501,16 +530,46 @@ function renderJourney(place) {
   const appendPlan = plan => {
     if (plan && !record.plans.includes(plan)) commit({ plans: [...record.plans, plan] }, '#stop input');
   };
-  const updateActivities = () => {
-    const category = $('#category').value;
+  const updateActivities = async () => {
+    const request = ++activityRequest;
+    const category = categoryField.value;
+    const query = `${activitySearchTerms[category]} in ${fullName}`;
     const list = place.activities.filter(([type]) => category === 'All' || type === category);
-    $('#activities').innerHTML = list.map(([type, name], index) => `<div class="actions"><span>${escape(name)} · ${escape(type)}</span><button class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button></div>`).join('') +
-      external(maps(`${category === 'All' ? 'things to do' : category} in ${fullName}`), 'Find more on Google Maps');
-    $('#activities').querySelectorAll('[data-add]').forEach(button => {
+    curatedActivities.innerHTML = list.map(([type, name], index) => `<div class="actions"><span>${escape(name)} · ${escape(type)}</span><button class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button></div>`).join('');
+    curatedActivities.querySelectorAll('[data-add]').forEach(button => {
       button.onclick = () => appendPlan(list[Number(button.dataset.add)][1]);
     });
+    activitySearchLinks.innerHTML = external(googleSearchUrl(query), 'Search Google') +
+      external(maps(query), 'Search Google Maps');
+    googleActivities.innerHTML = '<p role="status">Looking up places…</p>';
+
+    try {
+      const places = await searchGoogleActivities(query);
+      if (request !== activityRequest || !googleActivities.isConnected) return;
+      if (!places.length) {
+        googleActivities.innerHTML = '<p role="status">No places found for this category. Try another category or use the search links below.</p>';
+        return;
+      }
+      googleActivities.innerHTML = `<div class="google-activity-results">
+        <p class="google-activity-attribution" translate="no">Google Maps</p>
+        <ul>${places.map(({ id, displayName, formattedAddress, attributions }) => {
+          const url = new URL(maps(`${displayName}, ${fullName}`));
+          if (id) url.searchParams.set('query_place_id', id);
+          const credits = (attributions ?? []).filter(({ provider }) => provider)
+            .map(({ provider, providerURI }) => /^https?:\/\//i.test(providerURI)
+              ? `<a href="${escape(providerURI)}" target="_blank" rel="noopener">${escape(provider)}</a>`
+              : escape(provider)).join(', ');
+          return `<li><a href="${escape(url.href)}" target="_blank" rel="noopener">${escape(displayName)}</a>
+            ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
+            ${credits ? `<small>${credits}</small>` : ''}</li>`;
+        }).join('')}</ul>
+      </div>`;
+    } catch {
+      if (request !== activityRequest || !googleActivities.isConnected) return;
+      googleActivities.innerHTML = '<p role="status">Activity suggestions are temporarily unavailable. Use the search links below to explore this destination.</p>';
+    }
   };
-  $('#category').onchange = updateActivities;
+  categoryField.onchange = updateActivities;
   updateActivities();
   journey.querySelectorAll('.remove').forEach(button => {
     button.onclick = () => commit({ plans: record.plans.filter((_, index) => index !== Number(button.dataset.index)) }, '#stop input');
