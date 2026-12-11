@@ -82,7 +82,7 @@ try {
 }
 
 function recordFor(place) {
-  return records.get(keyFor(place)) ?? { name: place.name, plans: [], reviews: [], treasures: [] };
+  return records.get(keyFor(place)) ?? { name: place.name, plans: [], reviews: [] };
 }
 
 function save(place, record) {
@@ -822,6 +822,28 @@ function setupJourneyMap(destination, initialTarget, showStreetView) {
   return { selectedTarget: () => selectedTarget, syncButtons };
 }
 
+async function showJourneyAdvisory(place) {
+  const panel = $('#journey-advisory');
+  const params = new URLSearchParams({ destination: place.name, country: place.country || '' });
+  try {
+    const response = await fetch(`/api/advisories/destination?${params}`);
+    const advisory = await response.json();
+    if (!response.ok) throw new Error(advisory.error);
+    if (!panel.isConnected) return;
+    const updated = advisory.updated.slice(0, 10);
+    const dateLabel = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(updated));
+    panel.innerHTML = `
+      <p><strong>${escape(advisory.name)} · ${escape(advisory.advice)}</strong></p>
+      <p>Global Affairs Canada · Updated <time datetime="${escape(updated)}">${escape(dateLabel)}</time></p>
+      ${advisory.summary ? `<p>${escape(advisory.summary)}</p>` : ''}
+      ${external(advisory.url, 'Read the full advisory')}`;
+  } catch (error) {
+    if (!panel.isConnected) return;
+    panel.innerHTML = `<p role="status">${escape(error.message || 'Travel advisory could not be loaded.')}</p>
+      ${external('https://travel.gc.ca/travelling/advisories', 'Browse official travel advisories')}`;
+  }
+}
+
 function renderJourney(place, { category = 'All', activityQuery = '', mapTarget = null } = {}) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
@@ -870,7 +892,7 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
           <form id="stop" class="itinerary-panel stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
           <div class="itinerary-panel stack">
             <p>Saved privately on this device. Share a copy when you choose.</p>
-            ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
+            ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
             <p id="share-status" role="status" hidden></p>
           </div>
         </article>
@@ -905,15 +927,14 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
           <div id="google-activities"></div>
           <div id="activity-search-links" class="actions"></div>
         </article>
-        <article class="card stack">
-          <h3>Treasure finds</h3>
-          ${place.treasures.map(([title, note]) => `<div><strong>${escape(title)}</strong><p>${escape(note)}</p></div>`).join('')}
-          ${record.treasures.map(note => `<p>${escape(note)}</p>`).join('')}
-          <form id="treasure" class="stack"><label>Your local find<input name="note" maxlength="240" required></label><button>Save find</button></form>
+        <article class="card">
+          <h3>Destination travel advisory</h3>
+          <div id="journey-advisory"><p role="status">Loading travel advisory…</p></div>
         </article>
       </div>
     </div>`;
   setupJourneyWeather(place);
+  showJourneyAdvisory(place);
   setupCurrencyConverter($('#currency-converter'), place);
   const showStreetView = setupStreetView(place);
   const itinerary = $('#my-itinerary');
@@ -1044,17 +1065,11 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
     event.preventDefault();
     appendPlan(event.currentTarget.elements.stop.value.trim());
   };
-  $('#treasure').onsubmit = event => {
-    event.preventDefault();
-    const note = event.currentTarget.elements.note.value.trim();
-    if (note) commit({ treasures: [...record.treasures, note] }, '#treasure input');
-  };
   if ($('#share')) $('#share').onclick = async () => {
     const link = new URL('/', location.origin);
     const trip = { name: place.name, plans: record.plans };
     if ($('#share-notes').checked) {
       trip.reviews = record.reviews.map(({ text, rating }) => ({ text, rating }));
-      trip.treasures = record.treasures;
     }
     link.hash = new URLSearchParams({ trip: JSON.stringify(trip) });
     const status = $('#share-status');
@@ -1093,7 +1108,7 @@ function renderSavedTrips() {
   savedTrips.innerHTML = records.size ? [...records].map(([key, trip]) => `
     <article class="card">
       <h3>${escape(trip.name)}</h3>
-      <p>${trip.plans.length} stops · ${trip.reviews.length} reviews · ${trip.treasures.length} finds</p>
+      <p>${trip.plans.length} stops · ${trip.reviews.length} reviews</p>
       <div class="trip-actions">
         <button class="outline" type="button" data-open="${escape(trip.name)}">Open trip</button>
         <button class="outline delete-trip" type="button" data-remove-trip="${escape(key)}" aria-label="Remove trip to ${escape(trip.name)}">Remove trip</button>

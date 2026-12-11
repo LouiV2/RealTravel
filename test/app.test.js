@@ -50,18 +50,26 @@ test('returns the server greeting', async () => {
   assert.deepEqual(await response.json(), { message: 'Hello from the server' });
 });
 
-test('recovers from feed errors and returns official advisories newest first', async t => {
+test('recovers from feed errors and finds destination advisories beyond the newest entries', async t => {
   const originalFetch = globalThis.fetch;
   let feedRequests = 0;
   t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url.hostname === 'geocoding-api.open-meteo.com') {
+      const results = url.searchParams.get('name') === 'Osaka'
+        ? [{ name: 'Osaka', country: 'Japan', country_code: 'JP', latitude: 34.69, longitude: 135.50 }]
+        : [];
+      return Promise.resolve(Response.json({ results }));
+    }
     if (url !== 'https://data.international.gc.ca/travel-voyage/index-alpha-eng.json') {
       return originalFetch(url, options);
     }
     if (++feedRequests === 1) return Promise.resolve(new Response(null, { status: 503 }));
-    const entries = ['France', 'Japan'].map((name, index) => ({
+    const names = ['France', 'Japan', ...Array.from({ length: 12 }, (_, index) => `Example ${index}`)];
+    const entries = names.map((name, index) => ({
       'has-content': 1,
-      'date-published': { asp: `2026-12-01T1${index}:00:00-05:00` },
-      eng: { name, 'advisory-text': 'Exercise normal precautions', 'url-slug': name.toLowerCase() }
+      'country-iso': ['FR', 'JP'][index],
+      'date-published': { asp: `2026-12-${String(index + 1).padStart(2, '0')}T10:00:00-05:00` },
+      eng: { name, 'advisory-text': 'Exercise normal precautions', 'url-slug': name.toLowerCase().replaceAll(' ', '-') }
     }));
     return Promise.resolve(Response.json({ data: { ...entries, invalid: {} } }));
   });
@@ -72,9 +80,17 @@ test('recovers from feed errors and returns official advisories newest first', a
     const response = await fetch(url);
     assert.equal(response.status, 200);
     const { advisories } = await response.json();
-    assert.deepEqual(advisories.map(advisory => advisory.name), ['Japan', 'France']);
-    assert.equal(advisories[0].url, 'https://travel.gc.ca/destinations/japan');
+    assert.equal(advisories.length, 12);
+    assert.equal(advisories[0].name, 'Example 11');
+    assert.ok(!advisories.some(advisory => advisory.name === 'France' || advisory.name === 'Japan'));
   }
+  const france = await fetch(url + '/destination?destination=Paris&country=France');
+  assert.equal(france.status, 200);
+  assert.equal((await france.json()).url, 'https://travel.gc.ca/destinations/france');
+  const japan = await fetch(url + '/destination?destination=Osaka');
+  assert.equal(japan.status, 200);
+  assert.equal((await japan.json()).url, 'https://travel.gc.ca/destinations/japan');
+  assert.equal((await fetch(url + '/destination?destination=Unknown')).status, 404);
   assert.equal(feedRequests, 2);
 });
 

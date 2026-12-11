@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('node:path');
 const { destinations } = require('./destinations');
-const { getWeather } = require('./weather');
+const { findWeatherLocation, getWeather } = require('./weather');
 const { currencyDefaults, exchangeRate } = require('./currency');
 
 const app = express();
@@ -34,16 +34,16 @@ async function loadAdvisories() {
         !Number.isFinite(Date.parse(date))) return [];
     return [{
       name, advice, updated: date,
+      countryCode: entry['country-iso'],
       summary: typeof entry.eng['recent-updates'] === 'string' ? entry.eng['recent-updates'].trim() : '',
       url: `https://travel.gc.ca/destinations/${slug}`
     }];
   });
   if (!advisories.length) throw new Error('Advisory feed lacks usable entries');
-  return advisories.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)).slice(0, 12);
+  return advisories.sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
 }
 
-app.get('/api/advisories', async (req, res) => {
-  res.set('Cache-Control', 'no-store');
+function getAdvisories() {
   if (!advisoryRequest || (advisoryExpiresAt && Date.now() >= advisoryExpiresAt)) {
     advisoryExpiresAt = 0;
     advisoryRequest = loadAdvisories()
@@ -56,15 +56,45 @@ app.get('/api/advisories', async (req, res) => {
         throw error;
       });
   }
+  return advisoryRequest;
+}
 
+app.get('/api/advisories', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    res.json({ advisories: await advisoryRequest });
+    const advisories = await getAdvisories();
+    res.json({ advisories: advisories.slice(0, 12) });
   } catch {
     res.status(503).json({ error: 'Travel advisories are temporarily unavailable.' });
   }
 });
 
 const destinationNamePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&-]*$/u;
+const normalize = value => value.toLowerCase().normalize('NFD')
+  .replace(/\p{M}/gu, '').replace(/[,\s]+/g, ' ').trim();
+
+app.get('/api/advisories/destination', async (req, res) => {
+  const { destination, country = '' } = req.query;
+  if (typeof destination !== 'string' || typeof country !== 'string' ||
+      destination.length > 80 || country.length > 80 ||
+      !destinationNamePattern.test(destination.trim()) || (country && !destinationNamePattern.test(country.trim()))) {
+    return res.status(400).json({ error: 'Enter a valid destination for travel advice.' });
+  }
+
+  try {
+    const advisories = await getAdvisories();
+    const name = normalize(country || destination);
+    let advisory = advisories.find(entry => normalize(entry.name) === name || entry.countryCode?.toLowerCase() === name);
+    if (!advisory) {
+      const place = await findWeatherLocation(destination.trim(), country.trim(), AbortSignal.timeout(5000));
+      if (place?.country_code) advisory = advisories.find(entry => entry.countryCode === place.country_code);
+    }
+    if (!advisory) return res.status(404).json({ error: 'No official advisory was found for this destination.' });
+    res.set('Cache-Control', 'public, max-age=300').json(advisory);
+  } catch {
+    res.status(503).json({ error: 'Travel advisories are temporarily unavailable.' });
+  }
+});
 
 app.get('/api/currency/defaults', async (req, res) => {
   const { destination, country = '', region } = req.query;
@@ -124,8 +154,6 @@ app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
     return res.status(400).json({ error: 'Enter a city or country name using standard punctuation.' });
   }
 
-  const normalize = value => value.toLowerCase().normalize('NFD')
-    .replace(/\p{M}/gu, '').replace(/[,\s]+/g, ' ').trim();
   const key = normalize(name);
   const destination = destinations.find(place => place.aliases.some(alias => normalize(alias) === key));
   res.json(destination ?? { name, country: '', activities: [], treasures: [] });

@@ -21,7 +21,7 @@ Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main
 
 All six featured destinations include sample USD budgets and six additional flight and lodging examples in each category. These are illustrative budgets. Use the provider links for current prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
 
-My Trips uses browser storage for itineraries, reviews, photos, and treasure finds. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews and finds can be included in the link. Photos remain on the device.
+My Trips uses browser storage for itineraries, reviews, and photos. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews can be included in the link. Photos remain on the device.
 
 The home-page slideshow loads destination photos from Wikimedia Commons without an API key. Photo credits and available license information are linked beside the slideshow.
 
