@@ -90,6 +90,10 @@ textarea{min-height:95px;resize:vertical}
 .google-activity-results li > a{font-weight:700}
 .google-activity-results li span,.google-activity-results small{color:var(--muted)}
 #activity-search-links{justify-content:flex-start;gap:.5rem}
+.activity-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem;margin:.85rem 0}
+.activity-search label,.activity-search #clear-activity-search{grid-column:1/-1}
+.activity-search input{width:100%;min-height:44px}
+.activity-search #clear-activity-search{justify-self:start}
 .journey-heading{margin-bottom:1rem}
 .journey-heading h2{margin-bottom:0}
 .journey-heading button:disabled{cursor:default;background:#e8efe1;color:var(--ink)}

@@ -727,7 +727,7 @@ function setupJourneyWeather(place, enabled) {
   return panel;
 }
 
-function renderJourney(place, selectedCategory = 'All', showWeather = false) {
+function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '' } = {}) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
@@ -781,6 +781,12 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
         <article class="card"><h3>Things to do</h3>
           <label for="category">Category</label>
           <select id="category">${Object.keys(activitySearchTerms).map(category => `<option>${category}</option>`).join('')}</select>
+          <form id="activity-search" class="activity-search" role="search" aria-label="Search things to do">
+            <label for="activity-query">Search in ${escape(place.name)}</label>
+            <input id="activity-query" type="search" maxlength="100" placeholder="e.g. museums, cafés, or walking tours">
+            <button type="submit">Search</button>
+            <button id="clear-activity-search" class="outline" type="button" hidden>Clear search</button>
+          </form>
           <div id="activities" class="stack"></div>
           <div id="google-activities"></div>
           <div id="activity-search-links" class="actions"></div>
@@ -813,7 +819,10 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
   };
 
   const categoryField = $('#category');
-  categoryField.value = selectedCategory;
+  categoryField.value = category;
+  const activityInput = $('#activity-query');
+  activityInput.value = activityQuery;
+  const clearActivitySearch = $('#clear-activity-search');
   const curatedActivities = $('#activities');
   const googleActivities = $('#google-activities');
   const activitySearchLinks = $('#activity-search-links');
@@ -821,7 +830,9 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
   const commit = (patch, source) => {
     try {
       save(place, { ...recordFor(place), ...patch });
-      renderJourney(place, categoryField.value, !weatherPanel.hidden);
+      renderJourney(place, {
+        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery
+      });
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
       alert('Your device is out of storage. Try saving a smaller photo.');
@@ -833,8 +844,12 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
   const updateActivities = async () => {
     const request = ++activityRequest;
     const category = categoryField.value;
-    const query = `${activitySearchTerms[category]} in ${fullName}`;
-    const list = place.activities.filter(([type]) => category === 'All' || type === category);
+    const query = `${activityQuery || activitySearchTerms[category]} in ${fullName}`;
+    const keyword = activityQuery.toLocaleLowerCase();
+    clearActivitySearch.hidden = !activityQuery;
+    const list = place.activities.filter(([type, name]) => keyword
+      ? `${name} ${type}`.toLocaleLowerCase().includes(keyword)
+      : category === 'All' || type === category);
     curatedActivities.innerHTML = list.map(([type, name], index) => `<div class="actions"><span>${escape(name)} · ${escape(type)}</span><button class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button></div>`).join('');
     curatedActivities.querySelectorAll('[data-add]').forEach(button => {
       button.onclick = () => appendPlan(list[Number(button.dataset.add)][1]);
@@ -847,7 +862,7 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
       const places = await searchGoogleActivities(query);
       if (request !== activityRequest || !googleActivities.isConnected) return;
       if (!places.length) {
-        googleActivities.innerHTML = '<p role="status">No places found for this category. Try another category or use the search links below.</p>';
+        googleActivities.innerHTML = '<p role="status">No places found. Try another search or category, or use the links below.</p>';
         return;
       }
       googleActivities.innerHTML = `<div class="google-activity-results">
@@ -873,7 +888,21 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
       googleActivities.innerHTML = '<p role="status">Activity suggestions are temporarily unavailable. Use the search links below to explore this destination.</p>';
     }
   };
-  categoryField.onchange = updateActivities;
+  $('#activity-search').onsubmit = event => {
+    event.preventDefault();
+    activityQuery = activityInput.value.trim();
+    categoryField.value = 'All';
+    updateActivities();
+  };
+  categoryField.onchange = () => {
+    activityQuery = '';
+    activityInput.value = '';
+    updateActivities();
+  };
+  clearActivitySearch.onclick = () => {
+    activityInput.focus();
+    categoryField.onchange();
+  };
   updateActivities();
   journey.querySelectorAll('.remove').forEach(button => {
     button.onclick = () => commit({ plans: record.plans.filter((_, index) => index !== Number(button.dataset.index)) }, '#stop input');
