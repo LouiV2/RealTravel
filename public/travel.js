@@ -22,6 +22,10 @@ function itineraryStop(plan, destination, curated = false) {
     <a href="${escape(url)}" target="_blank" rel="noopener" ${id ? `data-google-place="${id}"` : ''}>${id ? 'View saved place' : escape(plan)}</a>
     <span class="itinerary-stop-location" data-place-address>${escape(destination)}</span>
     ${id ? '<div class="itinerary-stop-credit"><small translate="no">Google Maps</small><small data-place-credits hidden></small></div>' : ''}
+    <details class="stop-photos" data-photo-place="${id || ''}" data-photo-name="${id ? '' : escape(plan)}" data-photo-destination="${escape(destination)}">
+      <summary>Browse photos</summary>
+      <div class="stop-photo-content"></div>
+    </details>
   </div>`;
 }
 const keyFor = place => place.name.toLowerCase();
@@ -536,6 +540,97 @@ async function labelItineraryPlaces(container) {
   }
 }
 
+async function getStopPhotos({ photoPlace, photoName, photoDestination }) {
+  const apiKey = await getGoogleMapsEmbedApiKey();
+  if (!apiKey) throw new Error('Google Maps photos are unavailable.');
+  const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
+  if (photoPlace) {
+    const place = new Place({ id: photoPlace });
+    await withTimeout(place.fetchFields({ fields: ['displayName', 'photos'] }), 8000, 'Photo lookup timed out.');
+    return place;
+  }
+
+  const { places } = await withTimeout(Place.searchByText({
+    textQuery: `${photoName}, ${photoDestination}`,
+    fields: ['displayName', 'photos'],
+    maxResultCount: 5
+  }), 8000, 'Photo lookup timed out.');
+  return places.find(place => place.displayName?.trim().toLowerCase() === photoName.trim().toLowerCase());
+}
+
+function renderStopPhotos(content, place) {
+  const photos = place?.photos ?? [];
+  if (!photos.length) {
+    content.innerHTML = '<p role="status">No photos are available for this stop.</p>';
+    return;
+  }
+
+  content.innerHTML = `
+    <figure class="stop-photo-frame"></figure>
+    <div class="actions stop-photo-controls">
+      <button class="outline" type="button" data-photo-step="-1">Previous</button>
+      <span role="status"></span>
+      <button class="outline" type="button" data-photo-step="1">Next</button>
+    </div>`;
+  const frame = content.querySelector('figure');
+  const count = content.querySelector('[role="status"]');
+  let index = 0;
+
+  function showPhoto() {
+    const photo = photos[index];
+    const alt = `${place.displayName || 'Saved stop'}, photo ${index + 1}`;
+    const authors = (photo.authorAttributions ?? []).map(({ displayName, uri }) =>
+      /^https:\/\//i.test(uri)
+        ? `<a href="${escape(uri)}" target="_blank" rel="noopener">${escape(displayName)}</a>`
+        : escape(displayName)).join(', ');
+    let uri;
+    try {
+      uri = photo.getURI({ maxWidth: 800, maxHeight: 600 });
+    } catch {
+      // The other photos remain available when one image URL cannot be generated.
+    }
+    frame.innerHTML = `
+      ${/^https:\/\//i.test(uri) ? `<img src="${escape(uri)}" alt="${escape(alt)}">` : '<p>Photo unavailable.</p>'}
+      <figcaption><span translate="no">Google Maps</span>${authors ? ` · ${authors}` : ''}</figcaption>`;
+    frame.querySelector('img')?.addEventListener('error', event => {
+      const message = document.createElement('p');
+      message.textContent = 'This photo could not be loaded.';
+      event.currentTarget.replaceWith(message);
+    }, { once: true });
+    count.textContent = `${index + 1} of ${photos.length}`;
+  }
+
+  for (const button of content.querySelectorAll('[data-photo-step]')) {
+    button.hidden = photos.length === 1;
+    button.onclick = () => {
+      index = (index + Number(button.dataset.photoStep) + photos.length) % photos.length;
+      showPhoto();
+    };
+  }
+  showPhoto();
+}
+
+function setupStopPhotos(container) {
+  for (const gallery of container.querySelectorAll('[data-photo-place]')) {
+    const content = gallery.querySelector('.stop-photo-content');
+    let request = 0;
+    gallery.addEventListener('toggle', async () => {
+      const version = ++request;
+      content.replaceChildren();
+      if (!gallery.open) return;
+      content.innerHTML = '<p role="status">Loading photos…</p>';
+      try {
+        const place = await getStopPhotos(gallery.dataset);
+        if (gallery.isConnected && gallery.open && version === request) renderStopPhotos(content, place);
+      } catch {
+        if (gallery.open && version === request) {
+          content.innerHTML = '<p role="status">Photos could not be loaded. You can still browse this stop in Google Maps.</p>';
+        }
+      }
+    });
+  }
+}
+
 function weatherDescription(code) {
   if (code === 0) return 'Clear';
   if (code === 1 || code === 2) return 'Partly cloudy';
@@ -684,7 +779,9 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
     </div>`;
   const weatherPanel = setupJourneyWeather(place, showWeather);
   loadStreetView(place);
-  labelItineraryPlaces($('#my-itinerary'));
+  const itinerary = $('#my-itinerary');
+  labelItineraryPlaces(itinerary);
+  setupStopPhotos(itinerary);
 
   const saveJourney = $('#save-journey');
   const saveStatus = $('#save-journey-status');
@@ -894,6 +991,7 @@ if (shared) {
       section.innerHTML = `<article class="card"><p class="eyebrow">SHARED ITINERARY</p><h2>${escape(trip.name)}</h2><ol class="itinerary-stops">${trip.plans.map(plan => `<li><div class="itinerary-stop-box">${itineraryStop(plan, trip.name)}</div></li>`).join('')}</ol>${reviews.length ? '<h3>Travel reviews</h3>' : ''}${reviews.map(review => `<p><strong>${review.rating}/5</strong> ${escape(review.text)}</p>`).join('')}${treasures.length ? '<h3>Treasure finds</h3>' : ''}${treasures.map(note => `<p>${escape(note)}</p>`).join('')}</article>`;
       results.before(section);
       labelItineraryPlaces(section);
+      setupStopPhotos(section);
       section.scrollIntoView();
     }
   } catch {
