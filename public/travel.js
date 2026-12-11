@@ -204,10 +204,8 @@ function loadGoogleMapsPlacesLibrary(apiKey) {
   return googlePlacesLibraryPromise;
 }
 
-async function findStreetViewLocation(area, place, apiKey) {
+async function findStreetViewLocation(query, apiKey) {
   const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
-  const context = streetViewContext(place);
-  const query = area ? `${area}, ${context}` : context;
   let response;
   try {
     response = await withTimeout(
@@ -226,16 +224,15 @@ async function findStreetViewLocation(area, place, apiKey) {
     throw new Error(reason);
   }
 
-  const result = response && response.places && response.places[0];
-  if (!result || !result.location) {
-    throw new Error(`Google Maps could not find coordinates for ${query}.`);
-  }
-  const location = result.location;
-  const latitude = typeof location.lat === 'function' ? location.lat() : location.lat;
-  const longitude = typeof location.lng === 'function' ? location.lng() : location.lng;
+  return streetViewCoordinates(response?.places?.[0]?.location, query);
+}
+
+function streetViewCoordinates(location, query) {
+  const latitude = typeof location?.lat === 'function' ? location.lat() : location?.lat;
+  const longitude = typeof location?.lng === 'function' ? location.lng() : location?.lng;
   if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
       !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
-    throw new Error(`Google Maps could not find usable coordinates for "${area}".`);
+    throw new Error(`Google Maps could not find coordinates for ${query}.`);
   }
   return `${latitude},${longitude}`;
 }
@@ -427,7 +424,7 @@ function renderReviews(place) {
   };
 }
 
-function loadStreetView(place) {
+function setupStreetView(place) {
   const context = streetViewContext(place);
   const panel = $('#street-view');
   panel.innerHTML = `
@@ -442,26 +439,42 @@ function loadStreetView(place) {
   const input = form.querySelector('input');
   const submit = form.querySelector('button');
   const result = panel.querySelector('.street-view-result');
+  let streetViewRequest = 0;
 
-  async function showStreetView(area = '') {
-    const query = area ? `${area}, ${context}` : context;
-    const mapsLink = external(maps(query), 'Open in Google Maps');
+  async function showStreetView(target = {}) {
+    const { area = '', placeId = '', stopQuery = '' } = target;
+    const request = ++streetViewRequest;
+    const isCurrent = () => request === streetViewRequest && result.isConnected;
+    let query = stopQuery || (area ? `${area}, ${context}` : context);
+    const mapsLink = external(placeId ? googlePlaceMap(placeId, query) : maps(query), 'Open in Google Maps');
+    if (!area) input.value = '';
     submit.disabled = true;
     result.innerHTML = `<p role="status">Looking for Street View…</p>${mapsLink}`;
 
     try {
-      const startingLocation = area ? null : randomStreetViewLocation(place);
+      let location = area || placeId || stopQuery ? null : randomStreetViewLocation(place);
       const apiKey = await getGoogleMapsEmbedApiKey();
+      if (!isCurrent()) return;
       if (!apiKey) {
-        const fallback = startingLocation
-          ? external(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(startingLocation)}`, 'Open Street View in Google Maps')
+        const fallback = location
+          ? external(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(location)}`, 'Open Street View in Google Maps')
           : mapsLink;
         result.innerHTML = `<p role="status">Embedded Street View is unavailable. Explore this location in Google Maps.</p>${fallback}`;
         return;
       }
 
-      const location = startingLocation ?? await findStreetViewLocation(area, place, apiKey);
+      if (placeId) {
+        const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
+        const stop = new Place({ id: placeId });
+        await withTimeout(stop.fetchFields({ fields: ['location', 'displayName'] }), 8000, 'Stop location lookup timed out.');
+        query = stop.displayName || query;
+        location = streetViewCoordinates(stop.location, query);
+      } else if (!location) {
+        location = await findStreetViewLocation(query, apiKey);
+      }
+      if (!isCurrent()) return;
       const pano = await findStreetViewPanorama(location, apiKey);
+      if (!isCurrent()) return;
       if (!pano) {
         result.innerHTML = `<p role="status">Google found no Street View imagery near ${escape(query)}. Try a nearby street or landmark.</p>${mapsLink}`;
         return;
@@ -479,12 +492,12 @@ function loadStreetView(place) {
         <button class="outline" type="button">Show another view</button>
         ${mapsLink}`;
       result.querySelector('button').addEventListener('click', () => {
-        showStreetView(area);
+        showStreetView(target);
       }, { once: true });
     } catch (error) {
-      result.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>${mapsLink}`;
+      if (isCurrent()) result.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>${mapsLink}`;
     } finally {
-      submit.disabled = false;
+      if (isCurrent()) submit.disabled = false;
     }
   }
 
@@ -492,10 +505,10 @@ function loadStreetView(place) {
     event.preventDefault();
     if (submit.disabled) return;
     const area = input.value.trim();
-    if (area.length <= 80) showStreetView(area);
+    if (area.length <= 80) showStreetView({ area });
   });
 
-  return showStreetView();
+  return showStreetView;
 }
 
 const activitySearchTerms = {
@@ -752,7 +765,7 @@ function journeyMapUrl(query, zoom) {
   return url.href;
 }
 
-function setupItineraryMap(itinerary, destination, initialStop) {
+function setupItineraryMap(itinerary, destination, initialStop, showStreetView) {
   const frame = $('#journey-map-frame');
   const reset = $('#itinerary-map-reset');
   const status = $('#itinerary-map-status');
@@ -765,10 +778,12 @@ function setupItineraryMap(itinerary, destination, initialStop) {
     const plan = button.dataset.mapStop;
     const id = googlePlaceStop.exec(plan)?.[1];
     let url;
+    let stopQuery = `${plan}, ${destination}`;
     status.textContent = '';
 
     if (id) {
       const link = button.closest('.itinerary-stop-box').querySelector('[data-google-place]');
+      stopQuery = link.dataset.mapQuery || `Saved place, ${destination}`;
       try {
         const apiKey = await getGoogleMapsEmbedApiKey();
         if (apiKey) {
@@ -781,10 +796,11 @@ function setupItineraryMap(itinerary, destination, initialStop) {
       }
       if (!url && link.dataset.mapQuery) url = journeyMapUrl(link.dataset.mapQuery, '17');
     } else {
-      url = journeyMapUrl(`${plan}, ${destination}`, '17');
+      url = journeyMapUrl(stopQuery, '17');
     }
 
     if (version !== selection || !frame.isConnected) return;
+    showStreetView({ placeId: id, stopQuery });
     if (!url) {
       status.textContent = 'This stop could not be opened in the embedded map. Use its Google Maps link.';
       if (scroll) status.scrollIntoView({ block: 'nearest' });
@@ -801,6 +817,7 @@ function setupItineraryMap(itinerary, destination, initialStop) {
     selection++;
     selectedStop = '';
     frame.src = journeyMapUrl(destination);
+    showStreetView();
     status.textContent = '';
     reset.hidden = true;
     buttons.forEach(button => button.setAttribute('aria-pressed', 'false'));
@@ -811,6 +828,7 @@ function setupItineraryMap(itinerary, destination, initialStop) {
   });
   const initialButton = buttons.find(button => button.dataset.mapStop === initialStop);
   if (initialButton) showStop(initialButton, false);
+  else showStreetView();
   return () => selectedStop;
 }
 
@@ -908,9 +926,9 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
     </div>`;
   const weatherPanel = setupJourneyWeather(place, showWeather);
   setupCurrencyConverter($('#currency-converter'), place);
-  loadStreetView(place);
+  const showStreetView = setupStreetView(place);
   const itinerary = $('#my-itinerary');
-  const selectedMapStop = setupItineraryMap(itinerary, fullName, mapStop);
+  const selectedMapStop = setupItineraryMap(itinerary, fullName, mapStop, showStreetView);
   labelItineraryPlaces(itinerary);
   setupStopPhotos(itinerary);
 
