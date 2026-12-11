@@ -87,6 +87,10 @@ textarea{min-height:95px;resize:vertical}
 .google-activity-results li > a{font-weight:700}
 .google-activity-results li span,.google-activity-results small{color:var(--muted)}
 #activity-search-links{justify-content:flex-start;gap:.5rem}
+.journey-heading{margin-bottom:1rem}
+.journey-heading h2{margin-bottom:0}
+.journey-heading button:disabled{cursor:default;background:#e8efe1;color:var(--ink)}
+#save-journey-status:empty{margin:0}
 .stack label{display:grid;gap:.3rem}
 .street-view-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.5rem}
 .street-view-search label{display:grid;gap:.35rem}

@@ -531,9 +531,15 @@ async function labelItineraryPlaces(container) {
 function renderJourney(place, selectedCategory = 'All') {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
+  const journeySaved = records.has(keyFor(place));
   journey.hidden = false;
   journey.innerHTML = `
-    <p class="eyebrow">${escape(place.name.toUpperCase())}</p><h2>Plot the Journey</h2>
+    <p class="eyebrow">${escape(place.name.toUpperCase())}</p>
+    <div class="actions journey-heading">
+      <h2>Plot the Journey</h2>
+      <button id="save-journey" type="button" ${journeySaved ? 'disabled' : ''}>${journeySaved ? 'Journey saved' : 'Save my journey'}</button>
+    </div>
+    <p id="save-journey-status" role="status"></p>
     <div class="split">
       <div class="stack">
         <article class="card"><h3>Get your bearings</h3>
@@ -569,6 +575,19 @@ function renderJourney(place, selectedCategory = 'All') {
     </div>`;
   loadStreetView(place);
   labelItineraryPlaces($('#my-itinerary'));
+
+  const saveJourney = $('#save-journey');
+  const saveStatus = $('#save-journey-status');
+  saveJourney.onclick = () => {
+    try {
+      save(place, recordFor(place));
+      saveJourney.disabled = true;
+      saveJourney.textContent = 'Journey saved';
+      saveStatus.textContent = 'Saved to My Trips on this device.';
+    } catch {
+      saveStatus.textContent = 'Could not save this journey on this device. Please try again.';
+    }
+  };
 
   const categoryField = $('#category');
   categoryField.value = selectedCategory;
