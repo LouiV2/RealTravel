@@ -727,8 +727,9 @@ function setupJourneyWeather(place, enabled) {
   return panel;
 }
 
-function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '' } = {}) {
+function renderJourney(place, { category = 'All', showWeather = false, activityQuery = '', mapZoomed = false } = {}) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
+  const mapUrl = () => `https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&output=embed${mapZoomed ? '&z=17' : ''}`;
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
   const curatedStops = new Set(place.activities.map(([, name]) => name));
@@ -742,7 +743,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
     <p id="save-journey-status" role="status"></p>
     <div class="split journey-layout">
         <article class="card journey-map"><h3>Get your bearings</h3>
-          <iframe title="Google Maps view of ${escape(place.name)}" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(fullName)}&amp;output=embed"></iframe>
+          <iframe id="journey-map-frame" title="Google Maps view of ${escape(place.name)}" loading="lazy" src="${escape(mapUrl())}"></iframe>
           <div class="trip-actions">
             ${external(maps(fullName), 'Open in Google Maps')}
             <button class="outline" type="button" id="journey-weather-toggle" aria-expanded="false" aria-controls="journey-weather">Show weather</button>
@@ -760,7 +761,11 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
           <div id="journey-weather-content"></div>
         </article>
         <div class="stack journey-plan">
-        <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
+        <article id="my-itinerary" class="card stack">
+          <div class="actions itinerary-heading">
+            <h3>My itinerary</h3>
+            <button id="itinerary-map-zoom" class="outline" type="button" aria-controls="journey-map-frame">${mapZoomed ? 'Zoom out on map' : 'Zoom in on map'}</button>
+          </div>
           <section class="itinerary-panel stack" aria-labelledby="itinerary-stops-heading">
             <h4 id="itinerary-stops-heading">Saved stops</h4>
             ${record.plans.length ? `<ol class="itinerary-stops">${record.plans.map((plan, index) => `<li>
@@ -815,6 +820,14 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
       </div>
     </div>`;
   const weatherPanel = setupJourneyWeather(place, showWeather);
+  const mapFrame = $('#journey-map-frame');
+  const mapZoomButton = $('#itinerary-map-zoom');
+  mapZoomButton.onclick = () => {
+    mapZoomed = !mapZoomed;
+    mapFrame.src = mapUrl();
+    mapZoomButton.textContent = mapZoomed ? 'Zoom out on map' : 'Zoom in on map';
+    mapFrame.scrollIntoView({ block: 'nearest' });
+  };
   setupCurrencyConverter($('#currency-converter'), place);
   loadStreetView(place);
   const itinerary = $('#my-itinerary');
@@ -847,7 +860,7 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
     try {
       save(place, { ...recordFor(place), ...patch });
       renderJourney(place, {
-        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery
+        category: categoryField.value, showWeather: !weatherPanel.hidden, activityQuery, mapZoomed
       });
       (journey.querySelector(source) || journey.querySelector('h2')).focus({ preventScroll: true });
     } catch {
