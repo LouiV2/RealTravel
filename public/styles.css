@@ -122,7 +122,12 @@ textarea{min-height:95px;resize:vertical}
 .currency-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .currency-pair select{width:100%;min-width:0}
 .currency-swap{grid-column:1/-1;justify-self:center;width:44px;padding:0;font-size:1.35rem}
-.currency-result,.currency-source{margin:0}
+.currency-target{display:grid;gap:.3rem}
+.currency-target strong{padding:.6rem .75rem;border:1px solid var(--line);border-radius:7px;background:var(--paper);overflow-wrap:anywhere}
+.currency-exchange{display:grid;gap:.3rem;padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:#f5f7ef;overflow-wrap:anywhere}
+.currency-rate{color:var(--muted);font-size:.875rem}
+.currency-rate:empty{display:none}
+.currency-source{margin:0}
 .currency-source{font-size:.85rem;color:var(--muted)}
 .itinerary-stops{display:grid;gap:.65rem;margin:0;padding-inline-start:1.4rem}
 .itinerary-stops li::marker{color:var(--muted);font-weight:700}

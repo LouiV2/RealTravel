@@ -902,13 +902,13 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
             <label>Amount<input name="amount" type="number" min="0" max="1000000000" step="any" value="100" inputmode="decimal" required></label>
             <div class="currency-pair">
               <label>From<select name="from" required disabled></select></label>
-              <label>To<select name="to" required disabled></select></label>
-              <button type="button" name="swap" class="outline currency-swap" aria-label="Swap currencies" title="Swap currencies" disabled>⇄</button>
+              <div class="currency-target"><span>To</span><strong data-currency-target>—</strong></div>
+              <button type="button" name="swap" class="outline currency-swap" aria-label="Swap currencies" aria-pressed="false" title="Swap currencies" disabled>⇄</button>
             </div>
-            <div class="trip-actions">
-              <button type="submit" disabled>Convert</button>
+            <div class="currency-exchange" role="status">
+              <strong class="currency-result">Finding currencies…</strong>
+              <span class="currency-rate"></span>
             </div>
-            <p class="currency-result" role="status">Finding currencies…</p>
           </form>
           <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>
         </article>
