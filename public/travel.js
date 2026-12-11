@@ -188,10 +188,31 @@ async function findStreetViewLocation(area, place, apiKey) {
   const location = result.location;
   const latitude = typeof location.lat === 'function' ? location.lat() : location.lat;
   const longitude = typeof location.lng === 'function' ? location.lng() : location.lng;
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+      !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
     throw new Error(`Google Maps could not find usable coordinates for "${area}".`);
   }
   return `${latitude},${longitude}`;
+}
+
+async function findStreetViewPanorama(coordinates, apiKey) {
+  const mapsApi = await loadGoogleMapsApi(apiKey);
+  const { StreetViewService } = await withTimeout(
+    mapsApi.importLibrary('streetView'), 10000, 'Loading Street View timed out.'
+  );
+  const service = new StreetViewService();
+  const [lat, lng] = coordinates.split(',').map(Number);
+  for (const radius of [250, 1000]) {
+    const pano = await withTimeout(new Promise((resolve, reject) => {
+      service.getPanorama({ location: { lat, lng }, radius, preference: 'nearest' }, (data, status) => {
+        if (status === 'OK') resolve(data?.location?.pano ?? null);
+        else if (status === 'ZERO_RESULTS') resolve(null);
+        else reject(new Error('Google Street View could not check nearby imagery.'));
+      }).catch(reject);
+    }), 10000, 'Checking Street View coverage timed out.');
+    if (pano) return pano;
+  }
+  return null;
 }
 
 const results = $('#results');
@@ -264,8 +285,8 @@ function showResult(place) {
     <p>${escape(place.description || 'Compare travel options and build your itinerary.')}</p>
     <div class="split">
       <article class="card"><h3>Flights</h3>
-      ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Check current fares with your origin and dates.')}
-      ${external(googleSearchUrl('Flights to ' + fullName, 'travel/flights'), 'Compare flight prices')}</article>
+      ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Choose your departure airport and dates on Google Flights to see available fares.')}
+      ${external(googleSearchUrl('Flights to ' + fullName, 'travel/flights'), 'Compare prices on Google Flights')}</article>
       <article class="card"><h3>Hotels & stays</h3>
       ${priceExamples(place.stay, place.stayExamples, stayOptions, 'Per night in USD, per room or dorm bed.', 'Check current rates with your dates.')}
       ${external(googleSearchUrl('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
@@ -352,88 +373,75 @@ function renderReviews(place) {
   };
 }
 
-async function loadStreetView(place, area = '') {
-  const fullName = [place.name, place.country].filter(Boolean).join(', ');
+function loadStreetView(place) {
+  const context = streetViewContext(place);
   const panel = $('#street-view');
-  const searchArea = area.trim();
-  const submit = searchArea ? $('#street-view-search button') : null;
-  if (submit) {
+  panel.innerHTML = `
+    <form class="street-view-search">
+      <label>Search an area in ${escape(context)}
+        <input type="search" maxlength="80" placeholder="Neighborhood or landmark" autocomplete="off">
+      </label>
+      <button type="submit">Search</button>
+    </form>
+    <div class="street-view-result"></div>`;
+  const form = panel.querySelector('form');
+  const input = form.querySelector('input');
+  const submit = form.querySelector('button');
+  const result = panel.querySelector('.street-view-result');
+
+  async function showStreetView(area = '') {
+    const query = area ? `${area}, ${context}` : context;
+    const mapsLink = external(maps(query), 'Open in Google Maps');
     submit.disabled = true;
-    submit.textContent = 'Searching…';
-  }
+    result.innerHTML = `<p role="status">Looking for Street View…</p>${mapsLink}`;
 
-  try {
-    const startingLocation = searchArea ? null : randomStreetViewLocation(place);
-    const apiKey = await getGoogleMapsEmbedApiKey();
-    if (!apiKey) {
-      panel.innerHTML = `<p>Embedded Street View needs a restricted Google Maps Embed API key configured on the server.</p>
-        ${startingLocation
+    try {
+      const startingLocation = area ? null : randomStreetViewLocation(place);
+      const apiKey = await getGoogleMapsEmbedApiKey();
+      if (!apiKey) {
+        const fallback = startingLocation
           ? external(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(startingLocation)}`, 'Open Street View in Google Maps')
-          : external(maps(fullName), 'Find this destination in Google Maps')}`;
-      return;
-    }
+          : mapsLink;
+        result.innerHTML = `<p role="status">Embedded Street View is unavailable. Explore this location in Google Maps.</p>${fallback}`;
+        return;
+      }
 
-    const location = startingLocation ?? await findStreetViewLocation(searchArea, place, apiKey);
-    const mapQuery = searchArea ? `${searchArea}, ${streetViewContext(place)}` : fullName;
-    const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
-    streetViewUrl.searchParams.set('key', apiKey);
-    streetViewUrl.searchParams.set('location', location);
-    streetViewUrl.searchParams.set('heading', String(Math.floor(Math.random() * 360)));
-    streetViewUrl.searchParams.set('pitch', '0');
-    streetViewUrl.searchParams.set('fov', '90');
-    panel.innerHTML = `<form id="street-view-search" class="street-view-search">
-        <label for="street-view-area">Search an area in ${escape(streetViewContext(place))}
-          <input id="street-view-area" type="search" maxlength="80" placeholder="e.g. Shibuya" autocomplete="off" value="${escape(searchArea)}">
-        </label>
-        <button type="submit">Search</button>
-        <p id="street-view-search-status" role="status" hidden></p>
-      </form>
-      <iframe title="Google Street View near ${escape(searchArea ? mapQuery : fullName)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${escape(streetViewUrl.href)}"></iframe>
-      <p>${searchArea ? `Showing Street View near ${escape(searchArea)}.` : 'A nearby Street View panorama.'} Coverage varies by location.</p>
-      <button class="outline" id="street-view-next" type="button">Show another view</button>
-      ${external(maps(mapQuery), 'Open in Google Maps')}`;
-    $('#street-view-area').addEventListener('focus', () => {
-      getGoogleMapsEmbedApiKey()
-        .then(key => key && loadGoogleMapsPlacesLibrary(key))
-        .catch(error => {
-          const status = $('#street-view-search-status');
-          status.textContent = error.message || 'Google Places could not be loaded.';
-          status.hidden = false;
-        });
-    }, { once: true });
-    $('#street-view-search').addEventListener('submit', event => {
-      event.preventDefault();
-      const input = $('#street-view-area');
-      const query = input.value.trim();
-      const status = $('#street-view-search-status');
-      if (!query) {
-        status.textContent = 'Enter an area to search.';
-        status.hidden = false;
-        input.focus();
+      const location = startingLocation ?? await findStreetViewLocation(area, place, apiKey);
+      const pano = await findStreetViewPanorama(location, apiKey);
+      if (!pano) {
+        result.innerHTML = `<p role="status">Google found no Street View imagery near ${escape(query)}. Try a nearby street or landmark.</p>${mapsLink}`;
         return;
       }
-      if (query.length > 80) {
-        status.textContent = 'Keep the area under 81 characters.';
-        status.hidden = false;
-        input.focus();
-        return;
-      }
-      loadStreetView(place, query);
-    });
-    $('#street-view-next').addEventListener('click', () => loadStreetView(place));
-  } catch (error) {
-    const status = searchArea ? $('#street-view-search-status') : null;
-    if (status) {
-      status.textContent = error.message || 'Street View area could not be found.';
-      status.hidden = false;
-      const submit = $('#street-view-search button');
+
+      const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
+      streetViewUrl.searchParams.set('key', apiKey);
+      streetViewUrl.searchParams.set('pano', pano);
+      streetViewUrl.searchParams.set('location', location);
+      streetViewUrl.searchParams.set('radius', '1000');
+      streetViewUrl.searchParams.set('heading', String(Math.floor(Math.random() * 360)));
+      result.innerHTML = `
+        <iframe title="Google Street View near ${escape(query)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${escape(streetViewUrl.href)}"></iframe>
+        <p>Street View near ${escape(query)}.</p>
+        <button class="outline" type="button">Show another view</button>
+        ${mapsLink}`;
+      result.querySelector('button').addEventListener('click', () => {
+        showStreetView(area);
+      }, { once: true });
+    } catch (error) {
+      result.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>${mapsLink}`;
+    } finally {
       submit.disabled = false;
-      submit.textContent = 'Search';
-    } else {
-      panel.innerHTML = `<p role="status">${escape(error.message || 'Street View could not be loaded.')}</p>
-        ${external(maps(fullName), 'Find this destination in Google Maps')}`;
     }
   }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const area = input.value.trim();
+    if (area.length <= 80) showStreetView(area);
+  });
+
+  return showStreetView();
 }
 
 function renderJourney(place) {
