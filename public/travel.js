@@ -3,7 +3,7 @@ const escape = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const external = (url, label) => `<a class="outline" href="${escape(url)}" target="_blank" rel="noopener">${label}</a>`;
-const google = (query, category = 'search') =>
+const googleSearchUrl = (query, category = 'search') =>
   `https://www.google.com/${category}?q=${encodeURIComponent(query)}`;
 const maps = query => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 const keyFor = place => place.name.toLowerCase();
@@ -238,10 +238,10 @@ function showResult(place) {
     <div class="split">
       <article class="card"><h3>Flights</h3>
       ${place.flight ? `<p class="price">$ ${place.flight} USD</p><p>Sample round-trip budget · New York departure</p>` : '<p>Check current fares with your origin and dates.</p>'}
-      ${external(google('Flights to ' + fullName, 'travel/flights'), 'Compare flight prices')}</article>
+      ${external(googleSearchUrl('Flights to ' + fullName, 'travel/flights'), 'Compare flight prices')}</article>
       <article class="card"><h3>Hotels & stays</h3>
       ${place.stay ? `<p class="price">$ ${place.stay} USD</p><p>Sample nightly budget</p>` : '<p>Check current rates with your dates.</p>'}
-      ${external(google('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
+      ${external(googleSearchUrl('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
     </div>
     <article class="card review-preview" aria-labelledby="review-preview-heading">
       <h3 id="review-preview-heading">Top-rated traveler reviews</h3>
