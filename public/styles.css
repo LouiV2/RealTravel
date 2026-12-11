@@ -79,7 +79,10 @@ textarea{min-height:95px;resize:vertical}
 .review-preview-item + .review-preview-item{margin-top:.5rem}
 .review-preview-item p{margin:.35rem 0 0}
 .stack{display:grid;gap:.9rem}
-.google-activity-results{margin-block:.85rem;padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:#f5f7ef}
+.google-activity-results,.itinerary-panel{padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:#f5f7ef}
+.google-activity-results{margin-block:.85rem}
+.itinerary-panel h4,.itinerary-panel p{margin:0}
+.itinerary-panel .itinerary-stop-box{background:#fff}
 .google-activity-attribution{font:1rem Roboto,Arial,sans-serif;white-space:nowrap;color:#5e5e5e;margin-bottom:.5rem}
 .google-activity-results ul{list-style:none;margin:0;padding:0}
 .google-activity-results li{display:grid;gap:.15rem;padding:.5rem 0}

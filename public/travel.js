@@ -649,14 +649,19 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
           <div id="journey-weather-content"></div>
         </article>
         <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
-          ${record.plans.length ? `<ol class="itinerary-stops">${record.plans.map((plan, index) => `<li>
-            <div class="itinerary-stop-box">${itineraryStop(plan, fullName, curatedStops.has(plan))}
-              <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button>
-            </div></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
-          <form id="stop" class="stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
-          <p>Saved privately on this device. Share a copy when you choose.</p>
-          ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
-          <p id="share-status" role="status" hidden></p>
+          <section class="itinerary-panel stack" aria-labelledby="itinerary-stops-heading">
+            <h4 id="itinerary-stops-heading">Saved stops</h4>
+            ${record.plans.length ? `<ol class="itinerary-stops">${record.plans.map((plan, index) => `<li>
+              <div class="itinerary-stop-box">${itineraryStop(plan, fullName, curatedStops.has(plan))}
+                <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button>
+              </div></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
+          </section>
+          <form id="stop" class="itinerary-panel stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
+          <div class="itinerary-panel stack">
+            <p>Saved privately on this device. Share a copy when you choose.</p>
+            ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
+            <p id="share-status" role="status" hidden></p>
+          </div>
         </article>
       <div class="stack journey-details">
         <article class="card stack"><h3>Google Street View</h3>
