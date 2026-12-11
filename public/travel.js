@@ -14,10 +14,15 @@ function googlePlaceMap(id, query = 'Saved place') {
   return url.href;
 }
 
-function itineraryStop(plan) {
+function itineraryStop(plan, destination, curated = false) {
   const id = googlePlaceStop.exec(plan)?.[1];
-  if (!id) return escape(plan);
-  return `<a href="${escape(googlePlaceMap(id))}" target="_blank" rel="noopener" data-google-place="${id}">View saved place</a> <small translate="no">Google Maps</small><small data-place-credits hidden></small>`;
+  if (!id && !curated) return `<div class="itinerary-stop-details"><strong>${escape(plan)}</strong></div>`;
+  const url = id ? googlePlaceMap(id) : maps(`${plan}, ${destination}`);
+  return `<div class="itinerary-stop-details">
+    <a href="${escape(url)}" target="_blank" rel="noopener" ${id ? `data-google-place="${id}"` : ''}>${id ? 'View saved place' : escape(plan)}</a>
+    <span class="itinerary-stop-location" data-place-address>${escape(destination)}</span>
+    ${id ? '<div class="itinerary-stop-credit"><small translate="no">Google Maps</small><small data-place-credits hidden></small></div>' : ''}
+  </div>`;
 }
 const keyFor = place => place.name.toLowerCase();
 const streetViewLocations = {
@@ -508,10 +513,13 @@ async function labelItineraryPlaces(container) {
       if (!link.isConnected) return;
       const place = new Place({ id: link.dataset.googlePlace });
       try {
-        await withTimeout(place.fetchFields({ fields: ['displayName'] }), 5000, 'Place lookup timed out.');
+        await withTimeout(place.fetchFields({ fields: ['displayName', 'formattedAddress'] }), 5000, 'Place lookup timed out.');
         if (place.displayName) {
           link.textContent = place.displayName;
           link.href = googlePlaceMap(link.dataset.googlePlace, place.displayName);
+        }
+        if (place.formattedAddress) {
+          link.parentElement.querySelector('[data-place-address]').textContent = place.formattedAddress;
         }
         const credits = googlePlaceCredits(place.attributions ?? []);
         if (credits) {
@@ -612,6 +620,7 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
   const journeySaved = records.has(keyFor(place));
+  const curatedStops = new Set(place.activities.map(([, name]) => name));
   journey.hidden = false;
   journey.innerHTML = `
     <p class="eyebrow">${escape(place.name.toUpperCase())}</p>
@@ -640,7 +649,10 @@ function renderJourney(place, selectedCategory = 'All', showWeather = false) {
           <div id="journey-weather-content"></div>
         </article>
         <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
-          ${record.plans.length ? `<ol>${record.plans.map((plan, index) => `<li><p>${itineraryStop(plan)} <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button></p></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
+          ${record.plans.length ? `<ol class="itinerary-stops">${record.plans.map((plan, index) => `<li>
+            <div class="itinerary-stop-box">${itineraryStop(plan, fullName, curatedStops.has(plan))}
+              <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button>
+            </div></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
           <form id="stop" class="stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
           <p>Saved privately on this device. Share a copy when you choose.</p>
           ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
@@ -874,7 +886,7 @@ if (shared) {
         typeof review?.text === 'string' && Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5
       ) : [];
       const treasures = Array.isArray(trip.treasures) ? trip.treasures.filter(note => typeof note === 'string') : [];
-      section.innerHTML = `<article class="card"><p class="eyebrow">SHARED ITINERARY</p><h2>${escape(trip.name)}</h2><ol>${trip.plans.map(plan => `<li>${itineraryStop(plan)}</li>`).join('')}</ol>${reviews.length ? '<h3>Travel reviews</h3>' : ''}${reviews.map(review => `<p><strong>${review.rating}/5</strong> ${escape(review.text)}</p>`).join('')}${treasures.length ? '<h3>Treasure finds</h3>' : ''}${treasures.map(note => `<p>${escape(note)}</p>`).join('')}</article>`;
+      section.innerHTML = `<article class="card"><p class="eyebrow">SHARED ITINERARY</p><h2>${escape(trip.name)}</h2><ol class="itinerary-stops">${trip.plans.map(plan => `<li><div class="itinerary-stop-box">${itineraryStop(plan, trip.name)}</div></li>`).join('')}</ol>${reviews.length ? '<h3>Travel reviews</h3>' : ''}${reviews.map(review => `<p><strong>${review.rating}/5</strong> ${escape(review.text)}</p>`).join('')}${treasures.length ? '<h3>Treasure finds</h3>' : ''}${treasures.map(note => `<p>${escape(note)}</p>`).join('')}</article>`;
       results.before(section);
       labelItineraryPlaces(section);
       section.scrollIntoView();
