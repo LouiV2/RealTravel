@@ -85,10 +85,14 @@ textarea{min-height:95px;resize:vertical}
 .itinerary-panel .itinerary-stop-box{background:#fff}
 .google-activity-attribution{font:1rem Roboto,Arial,sans-serif;white-space:nowrap;color:#5e5e5e;margin-bottom:.5rem}
 .google-activity-results ul{list-style:none;margin:0;padding:0}
-.google-activity-results li{display:grid;gap:.15rem;padding:.5rem 0}
+.google-activity-results li{padding:.5rem 0}
 .google-activity-results li + li{border-top:1px solid var(--line)}
-.google-activity-results li > a{font-weight:700}
-.google-activity-results li span,.google-activity-results small{color:var(--muted)}
+.activity-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,52%);align-items:start;gap:.65rem}
+.activity-row-details{display:grid;gap:.2rem;overflow-wrap:anywhere}
+.activity-row-details > a{font-weight:700}
+.activity-row-details span,.activity-row-details small{color:var(--muted)}
+.activity-row-actions{display:flex;justify-content:flex-end;align-items:flex-start;flex-wrap:wrap;gap:.35rem}
+.activity-row-actions button{min-width:0;max-width:100%;padding-inline:.55rem;text-align:center}
 #activity-search-links{justify-content:flex-start;gap:.5rem}
 .activity-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.4rem;margin:.85rem 0}
 .activity-search label,.activity-search #clear-activity-search{grid-column:1/-1}

@@ -990,8 +990,9 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
       ? `${name} ${type}`.toLocaleLowerCase().includes(keyword)
       : category === 'All' || type === category);
     curatedActivities.innerHTML = list.map(([type, name], index) => `
-      <div class="actions"><span>${escape(name)} · ${escape(type)}</span>
-        <div class="trip-actions">${mapZoomButton(name)}
+      <div class="activity-row">
+        <div class="activity-row-details"><strong>${escape(name)}</strong><span>${escape(type)}</span></div>
+        <div class="activity-row-actions">${mapZoomButton(name)}
           <button type="button" class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button>
         </div>
       </div>`).join('');
@@ -1018,14 +1019,17 @@ function renderJourney(place, { category = 'All', showWeather = false, activityQ
           const plan = `google-place:${id}`;
           const saved = record.plans.includes(plan);
           const credits = googlePlaceCredits(attributions ?? []);
-          return `<li><div class="actions"><a href="${escape(url)}" target="_blank" rel="noopener">${escape(displayName)}</a>
-            <div class="trip-actions">
+          return `<li class="activity-row">
+            <div class="activity-row-details">
+              <a href="${escape(url)}" target="_blank" rel="noopener">${escape(displayName)}</a>
+              ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
+              ${credits ? `<small>${credits}</small>` : ''}
+            </div>
+            <div class="activity-row-actions">
               ${mapZoomButton(id && googlePlaceStop.test(plan) ? plan : displayName, mapQuery)}
               ${id && googlePlaceStop.test(plan) ? `<button type="button" class="outline" data-place-stop="${escape(plan)}" aria-label="${saved ? 'Saved' : 'Add'} ${escape(displayName)} ${saved ? 'in' : 'to'} itinerary" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Add stop'}</button>` : ''}
             </div>
-            </div>
-            ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
-            ${credits ? `<small>${credits}</small>` : ''}</li>`;
+          </li>`;
         }).join('')}</ul>
       </div>`;
       journeyMap.syncButtons();
