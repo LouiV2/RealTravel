@@ -104,6 +104,18 @@ test('provides six additional flight and stay prices for each featured destinati
   }
 });
 
+test('recognizes Lima searches with or without a comma or accent', async () => {
+  for (const destination of ['Lima', 'Lima Peru', 'LIMA, PERÚ']) {
+    const response = await search(JSON.stringify({ destination }));
+    assert.equal(response.status, 200);
+    const place = await response.json();
+    assert.equal(place.name, 'Lima');
+    assert.equal(place.country, 'Peru');
+    assert.equal(place.flightExamples.length, 6);
+    assert.equal(place.stayExamples.length, 6);
+  }
+});
+
 test('returns error messages for empty, malformed, and oversized input', async () => {
   for (const [body, status] of [
     ['', 400],

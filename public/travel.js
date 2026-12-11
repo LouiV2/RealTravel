@@ -12,6 +12,7 @@ const streetViewLocations = {
   krabi: ['8.0863,98.9063', '8.0361,98.8225', '8.0433,98.8400', '8.0638,98.7520'],
   paris: ['48.8606,2.3376', '48.8530,2.3499', '48.8738,2.2950', '48.8656,2.3212'],
   tokyo: ['35.6595,139.7005', '35.6812,139.7671', '35.6909,139.7003', '35.7148,139.7967'],
+  lima: ['-12.1211,-77.0298'],
   'cape town': ['-33.9070,18.4207', '-33.9249,18.4241', '-33.9500,18.3770', '-33.9180,18.3850']
 };
 const streetViewContexts = {
@@ -47,7 +48,7 @@ function save(place, record) {
 function randomStreetViewLocation(place) {
   const city = place.name.split(',')[0].trim().toLowerCase();
   const locations = streetViewLocations[city];
-  if (!locations) return [place.name, place.country].filter(Boolean).join(', ');
+  if (!locations) return null;
 
   const previous = lastStreetViewLocations.get(city);
   const choices = previous ? locations.filter(location => location !== previous) : locations;
@@ -160,7 +161,8 @@ function loadGoogleMapsPlacesLibrary(apiKey) {
 
 async function findStreetViewLocation(area, place, apiKey) {
   const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
-  const query = `${area}, ${streetViewContext(place)}`;
+  const context = streetViewContext(place);
+  const query = area ? `${area}, ${context}` : context;
   let response;
   try {
     response = await withTimeout(
@@ -181,7 +183,7 @@ async function findStreetViewLocation(area, place, apiKey) {
 
   const result = response && response.places && response.places[0];
   if (!result || !result.location) {
-    throw new Error(`Google Maps could not find "${area}" near ${streetViewContext(place)}.`);
+    throw new Error(`Google Maps could not find coordinates for ${query}.`);
   }
   const location = result.location;
   const latitude = typeof location.lat === 'function' ? location.lat() : location.lat;
@@ -361,16 +363,17 @@ async function loadStreetView(place, area = '') {
   }
 
   try {
+    const startingLocation = searchArea ? null : randomStreetViewLocation(place);
     const apiKey = await getGoogleMapsEmbedApiKey();
     if (!apiKey) {
       panel.innerHTML = `<p>Embedded Street View needs a restricted Google Maps Embed API key configured on the server.</p>
-        ${external(maps(fullName), 'Find this destination in Google Maps')}`;
+        ${startingLocation
+          ? external(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${encodeURIComponent(startingLocation)}`, 'Open Street View in Google Maps')
+          : external(maps(fullName), 'Find this destination in Google Maps')}`;
       return;
     }
 
-    const location = searchArea
-      ? await findStreetViewLocation(searchArea, place, apiKey)
-      : randomStreetViewLocation(place);
+    const location = startingLocation ?? await findStreetViewLocation(searchArea, place, apiKey);
     const mapQuery = searchArea ? `${searchArea}, ${streetViewContext(place)}` : fullName;
     const streetViewUrl = new URL('https://www.google.com/maps/embed/v1/streetview');
     streetViewUrl.searchParams.set('key', apiKey);
@@ -386,7 +389,7 @@ async function loadStreetView(place, area = '') {
         <p id="street-view-search-status" role="status" hidden></p>
       </form>
       <iframe title="Google Street View near ${escape(searchArea ? mapQuery : fullName)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${escape(streetViewUrl.href)}"></iframe>
-      <p>${searchArea ? `Showing Street View near ${escape(searchArea)}.` : 'A random nearby viewpoint.'} Coverage varies by location.</p>
+      <p>${searchArea ? `Showing Street View near ${escape(searchArea)}.` : 'A nearby Street View panorama.'} Coverage varies by location.</p>
       <button class="outline" id="street-view-next" type="button">Show another view</button>
       ${external(maps(mapQuery), 'Open in Google Maps')}`;
     $('#street-view-area').addEventListener('focus', () => {

@@ -76,8 +76,10 @@ app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
     return res.status(400).json({ error: 'Enter a city or country name using standard punctuation.' });
   }
 
-  const key = name.toLowerCase();
-  const destination = destinations.find(place => place.aliases.includes(key));
+  const normalize = value => value.toLowerCase().normalize('NFD')
+    .replace(/\p{M}/gu, '').replace(/[,\s]+/g, ' ').trim();
+  const key = normalize(name);
+  const destination = destinations.find(place => place.aliases.some(alias => normalize(alias) === key));
   res.json(destination ?? { name, country: '', activities: [], treasures: [] });
 });
 

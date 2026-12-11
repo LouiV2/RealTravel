@@ -49,6 +49,13 @@
     flightExamples: [930, 1050, 1200, 1380, 1690, 2150],
     stayExamples: [22, 48, 80, 110, 160, 270],
     activities: [], treasures: []
+  },
+  {
+    name: 'Lima', country: 'Peru', aliases: ['lima', 'lima, peru'],
+    flight: 650, stay: 55,
+    flightExamples: [410, 520, 650, 790, 960, 1250],
+    stayExamples: [15, 30, 55, 75, 110, 190],
+    activities: [], treasures: []
   }
 ];
 
