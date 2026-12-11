@@ -6,6 +6,19 @@ const external = (url, label) => `<a class="outline" href="${escape(url)}" targe
 const googleSearchUrl = (query, category = 'search') =>
   `https://www.google.com/${category}?q=${encodeURIComponent(query)}`;
 const maps = query => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+const googlePlaceStop = /^google-place:([A-Za-z0-9_-]+)$/;
+
+function googlePlaceMap(id, query = 'Saved place') {
+  const url = new URL(maps(query));
+  url.searchParams.set('query_place_id', id);
+  return url.href;
+}
+
+function itineraryStop(plan) {
+  const id = googlePlaceStop.exec(plan)?.[1];
+  if (!id) return escape(plan);
+  return `<a href="${escape(googlePlaceMap(id))}" target="_blank" rel="noopener" data-google-place="${id}">View saved place</a> <small translate="no">Google Maps</small><small data-place-credits hidden></small>`;
+}
 const keyFor = place => place.name.toLowerCase();
 const streetViewLocations = {
   'chiang mai': ['18.7877,98.9931', '18.7884,98.9857', '18.8008,98.9673', '18.7825,99.0017'],
@@ -471,6 +484,44 @@ async function searchGoogleActivities(query) {
   return places.filter(place => place.displayName);
 }
 
+function googlePlaceCredits(attributions = []) {
+  return attributions.filter(({ provider }) => provider)
+    .map(({ provider, providerURI }) => /^https?:\/\//i.test(providerURI)
+      ? `<a href="${escape(providerURI)}" target="_blank" rel="noopener">${escape(provider)}</a>`
+      : escape(provider)).join(', ');
+}
+
+async function labelItineraryPlaces(container) {
+  const links = container.querySelectorAll('[data-google-place]');
+  if (!links.length) return;
+  try {
+    const apiKey = await getGoogleMapsEmbedApiKey();
+    if (!apiKey || !container.isConnected) return;
+    const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
+    for (const link of links) {
+      if (!link.isConnected) return;
+      const place = new Place({ id: link.dataset.googlePlace });
+      try {
+        await withTimeout(place.fetchFields({ fields: ['displayName'] }), 5000, 'Place lookup timed out.');
+        if (place.displayName) {
+          link.textContent = place.displayName;
+          link.href = googlePlaceMap(link.dataset.googlePlace, place.displayName);
+        }
+        const credits = googlePlaceCredits(place.attributions ?? []);
+        if (credits) {
+          const creditLine = link.parentElement.querySelector('[data-place-credits]');
+          creditLine.innerHTML = ` · ${credits}`;
+          creditLine.hidden = false;
+        }
+      } catch {
+        // Keep the Google Maps link available if the place details cannot load.
+      }
+    }
+  } catch {
+    // Saved places can still be opened on Google Maps.
+  }
+}
+
 function renderJourney(place, selectedCategory = 'All') {
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const record = recordFor(place);
@@ -501,8 +552,8 @@ function renderJourney(place, selectedCategory = 'All') {
         </article>
       </div>
       <div class="stack">
-        <article class="card stack"><h3>My itinerary</h3>
-          ${record.plans.length ? `<ol>${record.plans.map((plan, index) => `<li><p>${escape(plan)} <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${escape(plan)}">Remove</button></p></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
+        <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
+          ${record.plans.length ? `<ol>${record.plans.map((plan, index) => `<li><p>${itineraryStop(plan)} <button type="button" class="outline remove" data-index="${index}" aria-label="Remove ${googlePlaceStop.test(plan) ? 'saved place' : escape(plan)}">Remove</button></p></li>`).join('')}</ol>` : '<p>Add an activity or create a stop of your own.</p>'}
           <form id="stop" class="stack"><label>Custom stop<input name="stop" maxlength="100" required></label><button>Add to itinerary</button></form>
           <p>Saved privately on this device. Share a copy when you choose.</p>
           ${record.plans.length ? '<label class="share-option"><span><input type="checkbox" id="share-notes"> Include written reviews and treasure finds</span></label><button class="outline" id="share">Share itinerary link</button>' : ''}
@@ -511,6 +562,7 @@ function renderJourney(place, selectedCategory = 'All') {
       </div>
     </div>`;
   loadStreetView(place);
+  labelItineraryPlaces($('#my-itinerary'));
 
   const categoryField = $('#category');
   categoryField.value = selectedCategory;
@@ -553,17 +605,21 @@ function renderJourney(place, selectedCategory = 'All') {
       googleActivities.innerHTML = `<div class="google-activity-results">
         <p class="google-activity-attribution" translate="no">Google Maps</p>
         <ul>${places.map(({ id, displayName, formattedAddress, attributions }) => {
-          const url = new URL(maps(`${displayName}, ${fullName}`));
-          if (id) url.searchParams.set('query_place_id', id);
-          const credits = (attributions ?? []).filter(({ provider }) => provider)
-            .map(({ provider, providerURI }) => /^https?:\/\//i.test(providerURI)
-              ? `<a href="${escape(providerURI)}" target="_blank" rel="noopener">${escape(provider)}</a>`
-              : escape(provider)).join(', ');
-          return `<li><a href="${escape(url.href)}" target="_blank" rel="noopener">${escape(displayName)}</a>
+          const mapQuery = `${displayName}, ${fullName}`;
+          const url = id ? googlePlaceMap(id, mapQuery) : maps(mapQuery);
+          const plan = `google-place:${id}`;
+          const saved = record.plans.includes(plan);
+          const credits = googlePlaceCredits(attributions ?? []);
+          return `<li><div class="actions"><a href="${escape(url)}" target="_blank" rel="noopener">${escape(displayName)}</a>
+            ${id && googlePlaceStop.test(plan) ? `<button type="button" class="outline" data-place-stop="${escape(plan)}" aria-label="${saved ? 'Saved' : 'Add'} ${escape(displayName)} ${saved ? 'in' : 'to'} itinerary" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Add stop'}</button>` : ''}
+            </div>
             ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
             ${credits ? `<small>${credits}</small>` : ''}</li>`;
         }).join('')}</ul>
       </div>`;
+      googleActivities.querySelectorAll('[data-place-stop]').forEach(button => {
+        button.onclick = () => appendPlan(button.dataset.placeStop);
+      });
     } catch {
       if (request !== activityRequest || !googleActivities.isConnected) return;
       googleActivities.innerHTML = '<p role="status">Activity suggestions are temporarily unavailable. Use the search links below to explore this destination.</p>';
@@ -643,8 +699,9 @@ if (shared) {
         typeof review?.text === 'string' && Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5
       ) : [];
       const treasures = Array.isArray(trip.treasures) ? trip.treasures.filter(note => typeof note === 'string') : [];
-      section.innerHTML = `<article class="card"><p class="eyebrow">SHARED ITINERARY</p><h2>${escape(trip.name)}</h2><ol>${trip.plans.map(plan => `<li>${escape(plan)}</li>`).join('')}</ol>${reviews.length ? '<h3>Travel reviews</h3>' : ''}${reviews.map(review => `<p><strong>${review.rating}/5</strong> ${escape(review.text)}</p>`).join('')}${treasures.length ? '<h3>Treasure finds</h3>' : ''}${treasures.map(note => `<p>${escape(note)}</p>`).join('')}</article>`;
+      section.innerHTML = `<article class="card"><p class="eyebrow">SHARED ITINERARY</p><h2>${escape(trip.name)}</h2><ol>${trip.plans.map(plan => `<li>${itineraryStop(plan)}</li>`).join('')}</ol>${reviews.length ? '<h3>Travel reviews</h3>' : ''}${reviews.map(review => `<p><strong>${review.rating}/5</strong> ${escape(review.text)}</p>`).join('')}${treasures.length ? '<h3>Treasure finds</h3>' : ''}${treasures.map(note => `<p>${escape(note)}</p>`).join('')}</article>`;
       results.before(section);
+      labelItineraryPlaces(section);
       section.scrollIntoView();
     }
   } catch {
