@@ -36,6 +36,69 @@ setInterval(() => {
     : advisoryList.scrollLeft + 1;
 }, 40);
 
+async function advisoryWikiQuery(host, params) {
+  const url = new URL(`https://${host}/w/api.php`);
+  url.search = new URLSearchParams({
+    action: 'query', format: 'json', formatversion: '2', origin: '*', ...params
+  });
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error('Destination photos unavailable');
+  return (await response.json()).query;
+}
+
+async function addAdvisoryPhotos(items) {
+  const names = [...new Set(items.map(item => item.dataset.destination).filter(name => !name.includes('|')))];
+  if (!names.length) return;
+  const articles = await advisoryWikiQuery('en.wikivoyage.org', {
+    titles: names.join('|'), redirects: '1', prop: 'revisions',
+    rvprop: 'content', rvslots: 'main', rvsection: '0'
+  });
+  const banners = new Map();
+  for (const page of articles.pages) {
+    const content = page.revisions?.[0]?.slots?.main?.content ?? '';
+    const file = content.match(/\{\{pagebanner\s*\|\s*(?:File:)?([^|{}\n]+\.(?:jpe?g|webp|png))\s*[|}]/i)?.[1];
+    if (file && !/default banner/i.test(file)) banners.set(page.title, `File:${file.replaceAll('_', ' ')}`);
+  }
+  for (const { from, to } of [...(articles.normalized ?? []), ...(articles.redirects ?? [])].reverse()) {
+    if (banners.has(to)) banners.set(from, banners.get(to));
+  }
+  if (!banners.size) return;
+
+  const commons = await advisoryWikiQuery('commons.wikimedia.org', {
+    titles: [...new Set(banners.values())].join('|'), prop: 'imageinfo',
+    iiprop: 'url|extmetadata', iiurlwidth: '640', iiextmetadatafilter: 'Artist|LicenseShortName'
+  });
+  const files = new Map(commons.pages.map(page => [page.title, page.imageinfo?.[0]]));
+  for (const item of items) {
+    if (!item.isConnected) continue;
+    const info = files.get(banners.get(item.dataset.destination));
+    if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(info?.thumburl ?? '') ||
+        !info.descriptionurl?.startsWith('https://commons.wikimedia.org/')) continue;
+    const author = document.createElement('template');
+    author.innerHTML = info.extmetadata?.Artist?.value ?? '';
+    const credit = document.createElement('a');
+    credit.className = 'advisory-photo-credit';
+    credit.href = info.descriptionurl;
+    credit.target = '_blank';
+    credit.rel = 'noopener';
+    credit.textContent = ['Photo', author.content.textContent.trim(), info.extmetadata?.LicenseShortName?.value]
+      .filter(Boolean).join(' · ');
+    credit.title = credit.textContent;
+    credit.hidden = true;
+    const image = document.createElement('img');
+    image.className = 'advisory-photo';
+    image.alt = '';
+    image.loading = 'lazy';
+    image.addEventListener('load', () => {
+      item.classList.add('has-advisory-photo');
+      credit.hidden = false;
+    }, { once: true });
+    image.src = info.thumburl;
+    item.prepend(image);
+    item.append(credit);
+  }
+}
+
 async function refreshAdvisories() {
   try {
     const response = await fetch('/api/advisories');
@@ -45,7 +108,9 @@ async function refreshAdvisories() {
     if (snapshot !== displayedAdvisories && !advisoryList.matches(':focus-within, :hover')) {
       const items = advisories.map(({ name, advice, summary, updated, url }) => {
         const item = document.createElement('li');
+        item.dataset.destination = name;
         const link = document.createElement('a');
+        link.className = 'advisory-card-link';
         link.href = url;
         link.target = '_blank';
         link.rel = 'noopener';
@@ -69,6 +134,7 @@ async function refreshAdvisories() {
       advisoryList.hidden = false;
       advisoryToggle.hidden = false;
       displayedAdvisories = snapshot;
+      addAdvisoryPhotos(items).catch(() => {});
     }
     advisoryStatus.hidden = true;
   } catch {
