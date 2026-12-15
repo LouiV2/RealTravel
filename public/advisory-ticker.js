@@ -103,9 +103,14 @@ async function refreshAdvisories() {
   try {
     const response = await fetch('/api/advisories');
     if (!response.ok) throw new Error('Travel advisories unavailable');
-    const { advisories } = await response.json();
+    const { advisories, checkedAt } = await response.json();
     const snapshot = JSON.stringify(advisories);
-    if (snapshot !== displayedAdvisories && !advisoryList.matches(':focus-within, :hover')) {
+    if (snapshot !== displayedAdvisories && advisoryList.matches(':focus-within') && displayedAdvisories) {
+      advisoryStatus.textContent = 'New advisories available. Move focus outside the list to refresh.';
+      advisoryStatus.hidden = false;
+      return;
+    }
+    if (snapshot !== displayedAdvisories) {
       const items = advisories.map(({ name, advice, summary, updated, url }) => {
         const item = document.createElement('li');
         item.dataset.destination = name;
@@ -136,6 +141,7 @@ async function refreshAdvisories() {
       displayedAdvisories = snapshot;
       addAdvisoryPhotos(items).catch(() => {});
     }
+    document.querySelector('#advisory-checked').textContent = 'Last checked ' + new Date(checkedAt).toLocaleString();
     advisoryStatus.hidden = true;
   } catch {
     advisoryStatus.textContent = displayedAdvisories
@@ -143,9 +149,21 @@ async function refreshAdvisories() {
       : 'Travel advisories are temporarily unavailable. Use the official links above for current guidance.';
     advisoryStatus.hidden = false;
   } finally {
-    setTimeout(refreshAdvisories, advisoryRefreshMs);
+    advisoryTimer = setTimeout(refreshAdvisories, advisoryRefreshMs);
   }
 }
 
+let advisoryTimer;
+function resumeAdvisories() {
+  if (!document.hidden && advisoryTimer) {
+    clearTimeout(advisoryTimer);
+    advisoryTimer = undefined;
+    refreshAdvisories();
+  }
+}
+document.addEventListener('visibilitychange', resumeAdvisories);
+advisoryList.addEventListener('focusout', event => {
+  if (!advisoryList.contains(event.relatedTarget) && !advisoryStatus.hidden) resumeAdvisories();
+});
 updateAdvisoryToggle();
 refreshAdvisories();

@@ -21,7 +21,7 @@ let advisoryRequest;
 let advisoryExpiresAt = 0;
 
 async function loadAdvisories() {
-  const response = await fetch(advisoryFeed, { signal: AbortSignal.timeout(5000) });
+  const response = await fetch(advisoryFeed, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`Advisory feed returned ${response.status}`);
 
   const { data } = await response.json();
@@ -49,7 +49,7 @@ function getAdvisories() {
     advisoryRequest = loadAdvisories()
       .then(advisories => {
         advisoryExpiresAt = Date.now() + advisoryCacheMs;
-        return advisories;
+        return { advisories, checkedAt: new Date().toISOString() };
       })
       .catch(error => {
         advisoryRequest = undefined;
@@ -62,8 +62,8 @@ function getAdvisories() {
 app.get('/api/advisories', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
-    const advisories = await getAdvisories();
-    res.json({ advisories: advisories.slice(0, 12) });
+    const { advisories, checkedAt } = await getAdvisories();
+    res.json({ checkedAt, advisories: advisories.slice(0, 12) });
   } catch {
     res.status(503).json({ error: 'Travel advisories are temporarily unavailable.' });
   }
@@ -82,7 +82,7 @@ app.get('/api/advisories/destination', async (req, res) => {
   }
 
   try {
-    const advisories = await getAdvisories();
+    const { advisories, checkedAt } = await getAdvisories();
     const name = normalize(country || destination);
     let advisory = advisories.find(entry => normalize(entry.name) === name || entry.countryCode?.toLowerCase() === name);
     if (!advisory) {
@@ -90,7 +90,7 @@ app.get('/api/advisories/destination', async (req, res) => {
       if (place?.country_code) advisory = advisories.find(entry => entry.countryCode === place.country_code);
     }
     if (!advisory) return res.status(404).json({ error: 'No official advisory was found for this destination.' });
-    res.set('Cache-Control', 'public, max-age=300').json(advisory);
+    res.set('Cache-Control', 'no-store').json({ ...advisory, checkedAt });
   } catch {
     res.status(503).json({ error: 'Travel advisories are temporarily unavailable.' });
   }

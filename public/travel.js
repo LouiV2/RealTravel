@@ -822,7 +822,9 @@ function setupJourneyMap(destination, initialTarget, showStreetView) {
   return { selectedTarget: () => selectedTarget, syncButtons };
 }
 
+let journeyAdvisoryTimer;
 async function showJourneyAdvisory(place) {
+  clearTimeout(journeyAdvisoryTimer);
   const panel = $('#journey-advisory');
   const params = new URLSearchParams({ destination: place.name, country: place.country || '' });
   try {
@@ -834,13 +836,19 @@ async function showJourneyAdvisory(place) {
     const dateLabel = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(updated));
     panel.innerHTML = `
       <p><strong>${escape(advisory.name)} · ${escape(advisory.advice)}</strong></p>
-      <p>Global Affairs Canada · Updated <time datetime="${escape(updated)}">${escape(dateLabel)}</time></p>
+      <p>Global Affairs Canada · Updated <time datetime="${escape(updated)}">${escape(dateLabel)}</time><br>Last checked ${escape(new Date(advisory.checkedAt).toLocaleString())}</p>
       ${advisory.summary ? `<p>${escape(advisory.summary)}</p>` : ''}
       ${external(advisory.url, 'Read the full advisory')}`;
   } catch (error) {
     if (!panel.isConnected) return;
     panel.innerHTML = `<p role="status">${escape(error.message || 'Travel advisory could not be loaded.')}</p>
       ${external('https://travel.gc.ca/travelling/advisories', 'Browse official travel advisories')}`;
+  } finally {
+    if (panel.isConnected) {
+      journeyAdvisoryTimer = setTimeout(() => {
+        if (panel.isConnected) showJourneyAdvisory(place);
+      }, 5 * 60 * 1000);
+    }
   }
 }
 

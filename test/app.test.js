@@ -79,7 +79,8 @@ test('recovers from feed errors and finds destination advisories beyond the newe
   for (let i = 0; i < 2; i += 1) {
     const response = await fetch(url);
     assert.equal(response.status, 200);
-    const { advisories } = await response.json();
+    const { advisories, checkedAt } = await response.json();
+    assert.ok(Number.isFinite(Date.parse(checkedAt)));
     assert.equal(advisories.length, 12);
     assert.equal(advisories[0].name, 'Example 11');
     assert.ok(!advisories.some(advisory => advisory.name === 'France' || advisory.name === 'Japan'));
@@ -92,6 +93,10 @@ test('recovers from feed errors and finds destination advisories beyond the newe
   assert.equal((await japan.json()).url, 'https://travel.gc.ca/destinations/japan');
   assert.equal((await fetch(url + '/destination?destination=Unknown')).status, 404);
   assert.equal(feedRequests, 2);
+  const tomorrow = Date.now() + 86400000;
+  t.mock.method(Date, 'now', () => tomorrow);
+  assert.equal((await fetch(url)).status, 200);
+  assert.equal(feedRequests, 3);
 });
 
 test('returns destination data and supports other destinations', async () => {
