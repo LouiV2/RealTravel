@@ -1,0 +1,45 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Offline map | RealTravel</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/map/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/map/map.css">
+  <script defer src="/map/leaflet/leaflet.js"></script>
+  <script defer src="/map/map.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">◈ RealTravel</a><nav><a href="/#discover">Explore</a><a href="/#advisory">Advisories</a><a aria-current="page" href="/map/">Offline map</a></nav></header>
+  <main class="section">
+    <p class="eyebrow">Around you · 1 km radius</p>
+    <h1>Offline map</h1>
+    <p>Save one area on this device. A new search replaces it after download. Bookmark this page to reopen it offline.</p>
+    <form>
+      <input id="city" aria-label="City and optional country" placeholder="City, country" required maxlength="100">
+      <button>Save map</button>
+      <button type="button" id="locate" class="outline">Use my location</button>
+    </form>
+    <p class="note">Location search sends your coordinates to RealTravel and OpenStreetMap query servers to find nearby places. Saved maps refresh daily when this page is open and online.</p>
+    <p role="status" id="message"></p>
+    <section id="area" hidden>
+      <div class="actions"><h2 id="label"></h2><button class="outline" id="refresh">Refresh map</button></div>
+      <p id="stamp"></p>
+      <div class="layout">
+        <div id="map" aria-label="Street map of saved area"></div>
+        <div>
+          <select aria-label="Place category" id="group">
+            <option>All places</option><option>Hostels</option><option>Other stays</option>
+            <option>Food &amp; drink</option><option>Businesses</option><option>Other</option>
+          </select>
+          <input id="filter" type="search" placeholder="Find a place or type" aria-label="Filter nearby places">
+          <p id="count"></p>
+          <div id="results"></div>
+        </div>
+      </div>
+    </section>
+    <p class="note">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · City search by <a href="https://open-meteo.com/">Open-Meteo</a>. Listings may be incomplete.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,79 @@
+const { findWeatherLocation } = require('./weather');
+
+module.exports = async function nearby(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const { city, lat, lon } = req.query;
+  const coordinate = (value, limit) => typeof value === 'string' &&
+    /^-?\d{1,3}(?:\.\d{1,7})?$/.test(value) && Math.abs(Number(value)) <= limit;
+  const valid = city !== undefined
+    ? typeof city === 'string' && city.length <= 100 && /\p{L}/u.test(city) &&
+      /^[\p{L}\p{M}\d .,'\u2019()-]+$/u.test(city) && Object.keys(req.query).length === 1
+    : coordinate(lat, 85) && coordinate(lon, 180) && Object.keys(req.query).length === 2;
+  if (!valid) return res.status(400).json({ error: 'Enter a city or valid coordinates.' });
+
+  try {
+    const signal = AbortSignal.timeout(25000);
+    const location = city ? await findWeatherLocation(city, '', signal) : null;
+    if (city && !location) return res.status(404).json({ error: 'City not found. Try adding the country.' });
+    const center = [location?.latitude ?? Number(lat), location?.longitude ?? Number(lon)];
+    // A bounding box uses the spatial index. The browser filters exact distances.
+    const [y, x] = center;
+    const dy = 1 / 110;
+    const dx = dy / Math.cos(y * Math.PI / 180);
+    const around = '(' + [y - dy, x - dx, y + dy, x + dx].map(n => n.toFixed(6)).join(',') + ')';
+    const query = '[out:json][timeout:18];(way[highway]' + around +
+      ';way[waterway]' + around + ';);out body geom' + around + ';(' +
+      'nwr[amenity~"^(restaurant|cafe|bar|pub|fast_food|pharmacy|bank|hospital|clinic|atm|fuel)$"]' + around +
+      ';nwr[tourism~"^(hostel|hotel|guest_house|motel|museum|attraction)$"]' + around +
+      ';nwr[shop]' + around + ';nwr[office][name]' + around + ';);out body center;';
+    let elements;
+    for (const host of ['overpass-api.de', 'overpass.private.coffee']) {
+      const url = new URL('https://' + host + '/api/interpreter');
+      url.searchParams.set('data', query);
+      try {
+        const response = await fetch(url, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+          headers: { 'User-Agent': 'RealTravel/1.0 (github.com/LouiV2/RealTravel)' }
+        });
+        if (!response.ok) continue;
+        const data = await response.json();
+        if (!data.remark && data.elements?.length) {
+          elements = data.elements;
+          break;
+        }
+      } catch (error) {
+        if (signal.aborted) throw error;
+      }
+    }
+    if (!elements) throw Error('Map unavailable');
+
+    const roads = [], places = [];
+    for (const { tags, geometry, center: point, lat, lon } of elements) {
+      const name = tags.name || tags['name:en'] || '';
+      if (geometry) {
+        // Clipped ways can contain gaps outside the requested bounds.
+        let points = [];
+        for (const p of [...geometry, null]) {
+          if (p) points.push([p.lat, p.lon]);
+          else {
+            if (points.length > 1) roads.push({ name, type: tags.waterway ? 'water' : tags.highway, points });
+            points = [];
+          }
+        }
+        continue;
+      }
+      const position = point ? [point.lat, point.lon] : [lat, lon];
+      if (!position.every(Number.isFinite)) continue;
+      const type = tags.tourism || tags.shop || tags.amenity || tags.office;
+      const group = type === 'hostel' ? 'Hostels'
+        : /^(hotel|guest_house|motel)$/.test(type) ? 'Other stays'
+        : /^(restaurant|fast_food|cafe|pub|bar)$/.test(type) ? 'Food & drink'
+        : tags.shop || tags.office ? 'Businesses' : 'Other';
+      const address = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
+      places.push({ name, type: type.replaceAll('_', ' '), group, position, address });
+    }
+    res.json({ center, roads, places, label: location && [location.name, location.country].filter(Boolean).join(', ') });
+  } catch {
+    res.status(503).json({ error: 'Map data unavailable. Try again in a few minutes.' });
+  }
+};

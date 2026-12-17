@@ -228,3 +228,35 @@ test('returns error messages for empty, malformed, and oversized input', async (
     assert.ok((await response.json()).error);
   }
 });
+
+test('offline map validates searches, returns streets and places, and rejects partial downloads', async t => {
+  const request = fetch;
+  const url = base + '/api/map?';
+  let calls = 0;
+  t.mock.method(global, 'fetch', async endpoint => {
+    calls++;
+    if (endpoint.hostname === 'geocoding-api.open-meteo.com') {
+      return Response.json({ results: [{ name: 'Paris', latitude: 48, longitude: 2 }] });
+    }
+    assert.match(endpoint.searchParams.get('data'), /way\[highway\]\(47\.990909,/);
+    return Response.json({
+      remark: calls > 2 ? 'timed out' : undefined,
+      elements: [
+        { tags: { highway: 'primary' }, geometry: [{ lat: 48, lon: 2 }, { lat: 48.001, lon: 2 }] },
+        { tags: { tourism: 'hostel', name: 'Stay' }, center: { lat: 48, lon: 2 } },
+        { tags: { amenity: 'restaurant' }, lat: 48, lon: 2 },
+        { tags: { shop: 'bakery' }, lat: 48, lon: 2 }
+      ]
+    });
+  });
+  for (const query of ['city=', 'city=' + 'a'.repeat(101), 'lat=91&lon=0', 'lat=1&lon=2%3B', 'city=A&city=B']) {
+    assert.equal((await request(url + query)).status, 400);
+  }
+  assert.equal(calls, 0);
+  const data = await (await request(url + 'city=Paris')).json();
+  assert.equal(data.roads.length, 1);
+  assert.deepEqual(data.places.map(place => place.group), ['Hostels', 'Food & drink', 'Businesses']);
+  assert.equal((await request(url + 'lat=48&lon=2')).status, 503);
+  assert.match(await (await request(base)).text(), /href="\/map\/"/);
+  assert.equal((await request(base + '/map/')).status, 200);
+});

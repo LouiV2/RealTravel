@@ -1,0 +1,12 @@
+const cacheName = 'realtravel-map-v1';
+const assets = ['/map/', '/map/map.js', '/map/map.css', '/map/leaflet/leaflet.js',
+  '/map/leaflet/leaflet.css', '/styles.css'];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
+});
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (url.origin !== location.origin || !assets.includes(url.pathname)) return;
+  event.respondWith(fetch(event.request).catch(() =>
+    caches.open(cacheName).then(cache => cache.match(url.pathname))));
+});

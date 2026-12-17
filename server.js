@@ -6,6 +6,7 @@ const { currencyDefaults, exchangeRate } = require('./currency');
 
 const app = express();
 app.disable('x-powered-by');
+app.get('/api/map', require('./nearby'));
 
 app.get('/api/hello', (req, res) => {
   res.json({ message: 'Hello from the server' });
