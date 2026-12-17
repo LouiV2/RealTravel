@@ -5,6 +5,31 @@ const ready = navigator.serviceWorker?.register('/map/sw.js')
   .then(() => navigator.serviceWorker.ready).catch(() => false);
 let saved, map, markers, busy = false;
 const textNode = text => document.createTextNode(text);
+let watchId, current, dot, origin, accuracy;
+
+function updatePosition() {
+  const inside = Boolean(current && saved && map.distance(saved.center, current) <= 1000);
+  el('save-here').hidden = !current || !navigator.onLine || inside;
+  el('save-here').textContent = saved ? 'Replace saved map with my area' : 'Save my area';
+  if (current) {
+    el('position').textContent = inside
+      ? 'Blue dot · Your location (accuracy about ' + accuracy + ' m). Distances use your location within the saved area.'
+      : (saved ? 'You’re outside the saved area. ' : 'No saved map. ') +
+        (navigator.onLine ? 'Save your area to see nearby places.' : 'Connect to download nearby places.');
+  }
+  if (!map) return;
+  const next = inside ? current : saved.center;
+  dot.setLatLng(next).setStyle({ fillColor: inside ? '#145de0' : '#52665e' });
+  el('stamp').textContent = 'Saved ' + new Date(saved.time).toLocaleString() +
+    (inside ? '' : ' · Distances from the saved center (gray dot)');
+  // Avoid rebuilding thousands of markers for small GPS fluctuations.
+  const changedSource = (origin === saved.center) !== (next === saved.center);
+  if (!origin || changedSource || map.distance(origin, next) >= 10) {
+    origin = next;
+    showPlaces();
+  }
+  dot.bringToFront();
+}
 
 function showPlaces() {
   markers.clearLayers();
@@ -13,7 +38,7 @@ function showPlaces() {
   const results = document.createDocumentFragment();
   const places = saved.places.filter(p => (group === 'All places' || p.group === group) &&
     [p.name, p.type, p.address].join(' ').toLowerCase().includes(query))
-    .map(p => ({ ...p, distance: Math.round(map.distance(saved.center, p.position)) }))
+    .map(p => ({ ...p, distance: Math.round(map.distance(origin, p.position)) }))
     .filter(p => p.distance <= 1000).sort((a, b) => a.distance - b.distance);
   el('count').textContent = places.length + ' places · nearest first';
   for (const p of places) {
@@ -35,12 +60,12 @@ function showPlaces() {
     results.append(button);
   }
   el('results').replaceChildren(results);
+  dot.bringToFront();
 }
 
 function draw() {
   el('area').hidden = false;
   el('label').textContent = saved.label;
-  el('stamp').textContent = 'Saved ' + new Date(saved.time).toLocaleString() + ' · Distances from the blue dot';
   if (map) map.remove();
   const bounds = L.latLng(saved.center).toBounds(2100);
   map = L.map('map', { preferCanvas: true, maxBounds: bounds.pad(0.6), minZoom: 13, maxZoom: 20 });
@@ -53,14 +78,16 @@ function draw() {
     }).addTo(map);
     if (road.name) line.bindTooltip(textNode(road.name), { sticky: true });
   }
-  L.circleMarker(saved.center, { color: 'white', fillColor: '#145de0', fillOpacity: 1, radius: 9 }).addTo(map);
+  dot = L.circleMarker(saved.center, { color: 'white', fillOpacity: 1, radius: 9, interactive: false }).addTo(map);
   markers = L.layerGroup().addTo(map);
-  showPlaces();
+  origin = null;
+  updatePosition();
 }
 
 async function download(params, label) {
   if (busy) return;
   busy = true;
+  el('save-here').disabled = true;
   message('Downloading streets and places…');
   try {
     const response = await fetch('/api/map?' + new URLSearchParams(params), { signal: AbortSignal.timeout(30000) });
@@ -78,6 +105,7 @@ async function download(params, label) {
       : 'Could not download the map. Check your connection and try again.');
   } finally {
     busy = false;
+    el('save-here').disabled = false;
   }
 }
 
@@ -92,13 +120,42 @@ document.querySelector('form').onsubmit = event => {
   event.preventDefault();
   download({ city: el('city').value.trim() });
 };
+function stopLocation(reason = '') {
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = current = null;
+  el('locate').textContent = 'Use my location';
+  el('position').textContent = reason;
+  updatePosition();
+}
+function saveHere() {
+  if (!current || !navigator.onLine) return;
+  download({ lat: current[0].toFixed(5), lon: current[1].toFixed(5) }, 'Saved location');
+}
+el('save-here').onclick = saveHere;
 el('locate').onclick = () => {
-  if (!navigator.geolocation) return message('Location unavailable. Search by city instead.');
-  message('Finding your location…');
-  navigator.geolocation.getCurrentPosition(({ coords }) => {
-    download({ lat: coords.latitude.toFixed(5), lon: coords.longitude.toFixed(5) }, 'Saved location');
-  }, () => message('Location unavailable. Allow location access or search by city.'), { timeout: 15000 });
+  if (watchId != null) return stopLocation();
+  if (!navigator.geolocation) return stopLocation('Location unavailable. Search by city instead.');
+  el('position').textContent = 'Finding your location…';
+  el('locate').textContent = 'Stop using location';
+  let first = true;
+  watchId = navigator.geolocation.watchPosition(({ coords }) => {
+    current = [coords.latitude, coords.longitude];
+    accuracy = Math.round(coords.accuracy);
+    updatePosition();
+    if (first && !saved) saveHere();
+    if (first && map && origin !== saved.center) map.panTo(current);
+    first = false;
+  }, error => {
+    if (error.code === 1) return stopLocation('Allow location access in your browser to show your position.');
+    current = null;
+    updatePosition();
+    el('position').textContent = 'Waiting for a location fix. Try moving outdoors.';
+  },
+  { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 };
+window.addEventListener('pagehide', () => stopLocation());
+window.addEventListener('online', updatePosition);
+window.addEventListener('offline', updatePosition);
 el('refresh').onclick = refresh;
 el('group').onchange = showPlaces;
 el('filter').oninput = showPlaces;

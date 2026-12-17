@@ -21,7 +21,9 @@
       <button>Save map</button>
       <button type="button" id="locate" class="outline">Use my location</button>
     </form>
-    <p class="note">Location search sends your coordinates to RealTravel and OpenStreetMap query servers to find nearby places. Saved maps refresh daily when this page is open and online.</p>
+    <p class="note">Allow location to see yourself on a saved map, even offline if your device can get a GPS fix. With no saved map, this downloads your area online. Downloads and daily online refreshes share the area center with RealTravel and map providers. Movement stays on your device.</p>
+    <p id="position" role="status"></p>
+    <button id="save-here" hidden>Replace saved map with my area</button>
     <p role="status" id="message"></p>
     <section id="area" hidden>
       <div class="actions"><h2 id="label"></h2><button class="outline" id="refresh">Refresh map</button></div>
