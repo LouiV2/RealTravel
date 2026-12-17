@@ -17,6 +17,8 @@ Open http://localhost:3000. Run `npm test` for the HTTP integration tests.
 
 Run `npm run test:map` with Google Chrome installed and an internet connection. It checks the live site by default. Set `MAP_TEST_URL` to `http://localhost:3000` to test a running local server instead. The checks use isolated browser sessions, simulated coordinates, and live map data for Bangkok and Harrison, NJ. They simulate a day passing by changing the test copy's timestamp.
 
+For mobile emulation, install WebKit with `npx playwright-core install webkit`, then run `npm run test:map -- --mobile`. The test taps through the homepage and map using Pixel 7, iPhone 13 and iPhone SE profiles in Chrome and WebKit. It checks portrait and landscape layouts, saved maps and offline use. GPS and network changes are simulated.
+
 ## Deploy to Vercel
 
 Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main` as the production branch. Keep Git integration enabled for production deploys on main pushes and preview deploys for other branches. Ensure the production deployment is publicly accessible in Deployment Protection settings.
