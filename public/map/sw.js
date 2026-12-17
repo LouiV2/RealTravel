@@ -1,5 +1,5 @@
-const cacheName = 'realtravel-map-v6';
-const assets = ['/map/', '/map/map.js', '/map/map.css', '/map/leaflet/leaflet.js',
+const cacheName = 'realtravel-map-v7';
+const assets = ['/map/', '/map/walk.js', '/map/map.js', '/map/map.css', '/map/leaflet/leaflet.js',
   '/map/leaflet/leaflet.css', '/styles.css'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));

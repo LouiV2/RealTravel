@@ -56,11 +56,16 @@ module.exports = async function nearby(req, res) {
       const name = tags.name || tags['name:en'] || '';
       if (geometry) {
         // Clipped ways can contain gaps outside the requested bounds.
+        const walkable = /^(minor|residential|living_street|unclassified|pedestrian|footway|path|steps|service|tertiary|secondary|primary)$/.test(tags.highway) &&
+          !/^(no|private|customers|destination|restricted|0)$/.test(String(tags.access)) &&
+          !/^(no|private|use_sidepath)$/.test(tags.foot) &&
+          !/^(platform|cycleway|bridleway)$/.test(tags.subclass) && tags.area !== 'yes';
         let points = [];
         for (const p of [...geometry, null]) {
           if (p) points.push([p.lat, p.lon]);
           else {
-            if (points.length > 1) roads.push({ name, type: tags.waterway ? 'water' : tags.highway, points });
+            if (points.length > 1) roads.push({ name, type: tags.waterway ? 'water' : tags.highway,
+              walkable, layer: Number(tags.layer) || 0, points });
             points = [];
           }
         }

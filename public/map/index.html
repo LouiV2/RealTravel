@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/map/leaflet/leaflet.css">
   <link rel="stylesheet" href="/map/map.css">
   <script defer src="/map/leaflet/leaflet.js"></script>
+  <script defer src="/map/walk.js"></script>
   <script defer src="/map/map.js"></script>
 </head>
 <body>
@@ -35,7 +36,15 @@
         <small>Choose multiple categories. Preferences are saved on this device. Zoom in for more icons.</small>
       </fieldset>
       <div class="layout">
-        <div id="map" aria-label="Street map of saved area"></div>
+        <div>
+          <div id="map" aria-label="Street map of saved area"></div>
+          <section id="walk" hidden aria-label="Walking directions">
+            <div class="actions"><strong id="walk-title"></strong><button class="outline" id="clear-walk">Clear route</button></div>
+            <p id="walk-summary" role="status"></p>
+            <ol id="steps"></ol>
+            <small>Approximate route between nearby street points. Entrances, sidewalks, crossings and closures may be missing. Check signs and local conditions.</small>
+          </section>
+        </div>
         <div>
           <input id="filter" type="search" placeholder="Find a place or type" aria-label="Filter nearby places">
           <p id="count" role="status"></p>

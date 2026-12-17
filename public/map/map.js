@@ -27,6 +27,7 @@ function updatePosition() {
   if (!origin || changedSource || map.distance(origin, next) >= 10) {
     origin = next;
     showPlaces();
+    if (destination) directions(destination, false);
   }
   dot.bringToFront();
 }
@@ -133,7 +134,59 @@ function renderIcons() {
 }
 
 function openPlace(p) {
-  L.popup({ offset: [0, -12] }).setLatLng(p.position).setContent(placeContent(p)).openOn(map);
+  const content = placeContent(p);
+  const button = document.createElement('button');
+  button.textContent = 'Walking directions';
+  button.onclick = () => directions(p, true);
+  content.append(button);
+  L.popup({ offset: [0, -12] }).setLatLng(p.position).setContent(content).openOn(map);
+}
+
+let destination, routeLayer, startedWithGPS;
+function clearDirections() {
+  routeLayer?.remove();
+  routeLayer = destination = null;
+  el('walk').hidden = true;
+  el('steps').replaceChildren();
+}
+el('clear-walk').onclick = clearDirections;
+
+function directions(place, initial) {
+  map.closePopup();
+  clearDirections();
+  destination = place;
+  if (initial) startedWithGPS = origin !== saved.center;
+  el('walk').hidden = false;
+  el('walk-title').textContent = 'Walk to ' + (place.name || place.type);
+  const summary = el('walk-summary');
+  if (initial) el('walk').scrollIntoView({ block: 'nearest' });
+  if ((startedWithGPS || current) && origin === saved.center) {
+    summary.textContent = 'Your location is unavailable or outside this map. Return to the saved area or select a new route.';
+    return;
+  }
+  if (!saved.roads.some(road => 'walkable' in road)) {
+    summary.textContent = 'Refresh this map once while online to download walking data.';
+    return;
+  }
+  if (origin !== saved.center) startedWithGPS = true;
+  const route = walkingRoute(saved.roads, origin, place.position, saved.center);
+  if (!route) {
+    summary.textContent = 'No connected walking route found within this saved area.';
+    return;
+  }
+  const source = origin === saved.center ? 'saved center' : 'your location';
+  summary.textContent = route.meters + ' m · About ' + Math.ceil(route.meters / 80) +
+    ' min. Starts ' + route.startGap + ' m from ' + source + ' and ends ' + route.endGap + ' m from the destination.';
+  for (const step of route.steps) {
+    const li = document.createElement('li');
+    li.textContent = step.text + ' · ' + Math.max(1, Math.round(step.length)) + ' m';
+    el('steps').append(li);
+  }
+  const line = L.polyline(route.points, { color: '#3534bf', weight: 6, interactive: false });
+  const finish = L.circleMarker(route.points.at(-1), { color: 'white', fillColor: '#3534bf', fillOpacity: 1, radius: 8 });
+  routeLayer = L.layerGroup([line, finish]).addTo(map);
+  dot.bringToFront();
+  if (initial) map.fitBounds(line.getBounds().extend(origin).extend(place.position), { padding: [38, 38], maxZoom: 18 });
 }
 
 function showPlaces() {
@@ -163,6 +216,7 @@ function showPlaces() {
 }
 
 function draw() {
+  clearDirections();
   el('area').hidden = false;
   el('label').textContent = saved.label;
   if (map) map.remove();

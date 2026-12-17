@@ -47,6 +47,10 @@ async function readTiles([lat, lon], dy, dx, signal) {
           for (const line of lines) {
             if (!line.some(([px, py]) => Math.abs(px - lon) <= dx && Math.abs(py - lat) <= dy)) continue;
             const tags = key === 'waterway' ? { name, waterway: true } : { name, highway: props.class };
+            tags.foot = props.foot;
+            tags.access = props.access;
+            tags.layer = props.layer;
+            tags.subclass = props.subclass;
             elements.push({ tags, geometry: line.map(([lon, lat]) => ({ lat, lon })) });
           }
         }
