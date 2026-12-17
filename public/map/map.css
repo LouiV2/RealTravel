@@ -12,3 +12,17 @@ form{display:flex;flex-wrap:wrap;gap:.6rem}
 small{display:block;color:var(--muted);font-weight:400}
 select,#filter{width:100%;margin-bottom:.4rem}
 @media(max-width:740px){.layout{grid-template-columns:1fr}#map{height:45vh}}
+fieldset{border:0;padding:0;margin:1rem 0;min-width:0}
+legend{font-weight:700;padding:0}
+#categories{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+#categories button{gap:.4rem;background:white;color:var(--ink);border:1px solid #cbd8cf;border-radius:24px;padding:.3rem .75rem;font-size:.9rem}
+#categories [aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+#categories [aria-pressed=true]::after{content:'\2713'}
+.symbol{display:inline-grid;place-items:center;border-radius:50%;width:28px;height:28px;color:white;flex:none}
+.symbol svg{height:70%;width:70%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.place-icon .symbol{width:32px;height:32px;border:2px solid white;box-shadow:0 1px 4px #18362d66}
+.place-icon:hover,.place-icon:focus-visible{z-index:10000!important}
+.place-icon:hover .symbol,.place-icon:focus-visible .symbol{transform:scale(1.15)}
+#results button{display:flex;gap:.65rem;justify-content:flex-start}
+#results button:hover{background:#ecf3ea;filter:none}
+@media(max-width:480px){#categories button{font-size:.81rem;padding:.25rem .5rem;gap:.25rem}#categories .symbol{width:23px;height:23px}}

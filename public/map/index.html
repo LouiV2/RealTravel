@@ -28,15 +28,16 @@
     <section id="area" hidden>
       <div class="actions"><h2 id="label"></h2><button class="outline" id="refresh">Refresh map</button></div>
       <p id="stamp"></p>
+      <fieldset>
+        <legend>What would you like to see?</legend>
+        <div id="categories"></div>
+        <small>Choose multiple categories. Preferences are saved on this device. Zoom in for more icons.</small>
+      </fieldset>
       <div class="layout">
         <div id="map" aria-label="Street map of saved area"></div>
         <div>
-          <select aria-label="Place category" id="group">
-            <option>All places</option><option>Hostels</option><option>Other stays</option>
-            <option>Food &amp; drink</option><option>Businesses</option><option>Other</option>
-          </select>
           <input id="filter" type="search" placeholder="Find a place or type" aria-label="Filter nearby places">
-          <p id="count"></p>
+          <p id="count" role="status"></p>
           <div id="results"></div>
         </div>
       </div>

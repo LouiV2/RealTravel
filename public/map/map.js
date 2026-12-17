@@ -31,36 +31,122 @@ function updatePosition() {
   dot.bringToFront();
 }
 
-function showPlaces() {
+const categories = [
+  ['Hotels', '#374ba1', /^(hotel|motel|resort)$/, 'M4 21V3h16v18M2 21h20M8 7h2m4 0h2M8 11h2m4 0h2M10 21v-5h4v5'],
+  ['Hostels', '#80378b', /^hostel$/, 'M3 3v18M21 3v18M3 9h18M3 18h18M6 6h4M6 15h4M16 9v12m0-8h5'],
+  ['Other stays', '#654896', /^(guest house|apartments?|chalet|lodging|camp site|bed and breakfast)$/, 'M2 11l10-8 10 8M5 9v12h14V9M10 21v-7h4v7'],
+  ['Restaurants', '#b44020', /^(restaurant|fast food|food court|food)$/, 'M4 3v6q0 3 4 3t4-3V3M8 3v18M20 21V3q-5 3-4 11h4'],
+  ['Cafés', '#875026', /^(cafe|coffee|coffee shop|bakery|ice cream)$/, 'M3 8h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM17 9h2a3 3 0 0 1 0 6h-2M3 21h15M8 3v2m5-2v2'],
+  ['Nightlife', '#a42a62', /^(pub|bar|nightclub|biergarten)$/, 'M2 4h20L12 14zM12 14v7M7 21h10M7 9h10'],
+  ['Shopping', '#17664d', /^(shop|mall|clothes|supermarket|convenience|marketplace|grocery|department store)$/, 'M5 8h14l2 13H3zM9 11V6a3 3 0 0 1 6 0v5'],
+  ['Sights', '#96600b', /^(museum|gallery|attraction|viewpoint|monument|park|memorial|zoo|theatre|castle|tourism|artwork|temple|place of worship)$/, 'M2 9l10-6 10 6zM6 12v6m6-6v6m6-6v6M3 21h18'],
+  ['Transport', '#006886', /^(bus stop|bus station|station|subway entrance|taxi|parking|fuel|tram stop|bicycle rental|car rental)$/, 'M5 18V5q0-2 2-2h10q2 0 2 2v13zM5 12h14M8 15h1m6 0h1M7 18v3m10-3v3'],
+  ['Health', '#ab2337', /^(hospital|clinic|pharmacy|doctors|dentist|healthcare)$/, 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
+  ['Money', '#21665f', /^(bank|atm|bureau de change|money exchange)$/, 'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h1m12 0h1'],
+  ['Other', '#485767', null, 'M12 21s-8-7-8-12a8 8 0 1 1 16 0c0 5-8 12-8 12zM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0']
+].map(([label, color, pattern, path]) => ({
+  label, pattern,
+  icon: `<span class="symbol" style="background:${color}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${path}"/></svg></span>`
+}));
+
+function categoryFor(place) {
+  return categories.find(c => c.pattern?.test(place.type.replaceAll('_', ' ').toLowerCase())) ||
+    categories.find(c => c.label === (place.group === 'Businesses' ? 'Shopping' : 'Other'));
+}
+
+const preferenceKey = 'realtravel.map.categories';
+const selected = new Set();
+try {
+  const labels = JSON.parse(localStorage.getItem(preferenceKey));
+  if (Array.isArray(labels)) {
+    for (const c of categories) if (labels.includes(c.label)) selected.add(c.label);
+  }
+} catch { /* Keep all categories visible if storage is unavailable. */ }
+
+function syncButtons() {
+  for (const button of el('categories').children) {
+    const active = button.value ? selected.has(button.value) : !selected.size;
+    button.setAttribute('aria-pressed', String(active));
+  }
+}
+for (const { label, icon } of [{ label: '', icon: '' }, ...categories]) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.value = label;
+  button.innerHTML = icon + (label || 'All places');
+  button.onclick = () => {
+    if (!label) selected.clear();
+    else if (selected.has(label)) selected.delete(label);
+    else selected.add(label);
+    syncButtons();
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify([...selected]));
+    } catch {
+      message('Preferences apply only to this visit. Browser storage is unavailable.');
+    }
+    showPlaces();
+  };
+  el('categories').append(button);
+}
+syncButtons();
+
+let visiblePlaces = [];
+function placeContent(p) {
+  const content = document.createElement('span');
+  const details = document.createElement('small');
+  details.textContent = [p.distance + ' m', p.name && p.type, p.address].filter(Boolean).join(' · ');
+  content.append(textNode(p.name || p.type), details);
+  return content;
+}
+
+// Give the nearest places priority when icons would overlap at this zoom.
+function renderIcons() {
   markers.clearLayers();
-  const group = el('group').value;
+  const bounds = map.getBounds().pad(0.05);
+  const occupied = [];
+  const center = map.latLngToContainerPoint(dot.getLatLng());
+  for (const p of visiblePlaces) {
+    if (!bounds.contains(p.position)) continue;
+    const point = map.latLngToContainerPoint(p.position);
+    const anchor = point.distanceTo(center) < 28 ? [16, point.y <= center.y ? 44 : -12] : [16, 16];
+    const iconCenter = point.add([0, 16 - anchor[1]]);
+    if (occupied.some(other => iconCenter.distanceTo(other) < 34)) continue;
+    occupied.push(iconCenter);
+    const title = [p.name, p.type].filter(Boolean).join(' · ');
+    const icon = L.divIcon({ className: 'place-icon', html: p.category.icon, iconSize: [32, 32], iconAnchor: anchor });
+    const marker = L.marker(p.position, { icon, title }).addTo(markers);
+    marker.getElement().setAttribute('aria-label', title);
+    marker.on('click', () => openPlace(p));
+  }
+}
+
+function openPlace(p) {
+  L.popup({ offset: [0, -12] }).setLatLng(p.position).setContent(placeContent(p)).openOn(map);
+}
+
+function showPlaces() {
+  map.closePopup();
   const query = el('filter').value.trim().toLowerCase();
   const results = document.createDocumentFragment();
-  const places = saved.places.filter(p => (group === 'All places' || p.group === group) &&
-    [p.name, p.type, p.address].join(' ').toLowerCase().includes(query))
+  visiblePlaces = saved.places.filter(p => (!selected.size || selected.has(p.category.label)) &&
+    [p.name, p.type, p.address, p.category.label].join(' ').toLowerCase().includes(query))
     .map(p => ({ ...p, distance: Math.round(map.distance(origin, p.position)) }))
     .filter(p => p.distance <= 1000).sort((a, b) => a.distance - b.distance);
-  el('count').textContent = places.length + ' places · nearest first';
-  for (const p of places) {
+  el('count').textContent = visiblePlaces.length
+    ? visiblePlaces.length + ' places · nearest first' : 'No matches. Try All places or clear your search.';
+  for (const p of visiblePlaces) {
     const button = document.createElement('button');
-    const details = document.createElement('small');
-    details.textContent = [p.distance + ' m', p.name && p.type, p.address].filter(Boolean).join(' · ');
-    const content = document.createElement('span');
-    content.append(textNode(p.name || p.type), details);
-    button.append(content);
-    const marker = L.circleMarker(p.position, {
-      color: 'white', weight: 1, radius: 6, fillOpacity: 1,
-      fillColor: p.group === 'Hostels' ? '#853795' : p.group === 'Food & drink' ? '#bb4d21' : '#195645'
-    }).addTo(markers).bindPopup(content.cloneNode(true));
+    button.innerHTML = p.category.icon;
+    button.append(placeContent(p));
     button.onclick = () => {
       el('map').scrollIntoView({ block: 'nearest' });
       map.setView(p.position, 18, { animate: false });
-      marker.openPopup();
+      openPlace(p);
     };
     results.append(button);
   }
   el('results').replaceChildren(results);
-  dot.bringToFront();
+  renderIcons();
 }
 
 function draw() {
@@ -80,6 +166,8 @@ function draw() {
   }
   dot = L.circleMarker(saved.center, { color: 'white', fillOpacity: 1, radius: 9, interactive: false }).addTo(map);
   markers = L.layerGroup().addTo(map);
+  for (const p of saved.places) p.category = categoryFor(p);
+  map.on('moveend', renderIcons);
   origin = null;
   updatePosition();
 }
@@ -97,7 +185,6 @@ async function download(params, label) {
     localStorage.setItem(storageKey, JSON.stringify(next));
     saved = next;
     el('filter').value = '';
-    el('group').selectedIndex = 0;
     draw();
     message(await ready ? 'Ready offline.' : 'Map stored, but offline page access is unavailable.');
   } catch (error) {
@@ -157,7 +244,6 @@ window.addEventListener('pagehide', () => stopLocation());
 window.addEventListener('online', updatePosition);
 window.addEventListener('offline', updatePosition);
 el('refresh').onclick = refresh;
-el('group').onchange = showPlaces;
 el('filter').oninput = showPlaces;
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
