@@ -302,3 +302,10 @@ test('map resolves Harrison NJ with US punctuation and state abbreviations', asy
     assert.deepEqual(data.center, [40.74649, -74.15626]);
   }
 });
+
+test('server starts without synchronous ES module support', () => {
+  const { execFileSync } = require('node:child_process');
+  execFileSync(process.execPath, ['--no-experimental-require-module', '-e', "require('./server')"], {
+    cwd: require('node:path').resolve(__dirname, '..')
+  });
+});

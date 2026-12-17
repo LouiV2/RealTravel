@@ -1,12 +1,14 @@
-const { VectorTile } = require('@mapbox/vector-tile');
-const Pbf = require('pbf').default;
-
 const zoom = 14;
 const size = 2 ** zoom;
 const column = lon => Math.floor((lon + 180) / 360 * size);
 const row = lat => Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) * size / 2);
 
 async function readTiles([lat, lon], dy, dx, signal) {
+  // Keep ESM-only decoders out of server startup and inside the map fallback boundary.
+  const [{ VectorTile }, { default: Pbf }] = await Promise.all([
+    import('@mapbox/vector-tile'),
+    import('pbf')
+  ]);
   const left = column(lon - dx), right = column(lon + dx);
   const top = row(lat + dy), bottom = row(lat - dy);
   if ((right - left + 1) * (bottom - top + 1) > 12 || left < 0 || right >= size) return null;
