@@ -1,4 +1,5 @@
 const readTiles = require('./map-tiles');
+const serviceCategory = require('./public/map/services');
 const findAirports = require('./public/map/airports');
 const { findWeatherLocation } = require('./weather');
 
@@ -34,7 +35,10 @@ module.exports = async function nearby(req, res) {
     const around = '(' + [y - dy, x - dx, y + dy, x + dx].map(n => n.toFixed(6)).join(',') + ')';
     const query = '[out:json][timeout:18];(way[highway]' + around +
       ';way[waterway]' + around + ';);out body geom' + around + ';(' +
-      'nwr[amenity~"^(restaurant|cafe|bar|pub|fast_food|pharmacy|bank|hospital|clinic|atm|fuel)$"]' + around +
+      'nwr[amenity~"^(restaurant|cafe|bar|pub|fast_food|pharmacy|bank|hospital|clinic|atm|fuel|police|fire_station|bus_station|taxi|ferry_terminal)$"]' + around +
+      ';nwr[highway=bus_stop]' + around + ';nwr[public_transport=station]' + around +
+      ';nwr[railway~"^(station|halt|tram_stop|subway_entrance)$"]' + around +
+      ';nwr[emergency~"^(ambulance_station|lifeguard|lifeguard_tower|mountain_rescue|rescue_station)$"]' + around +
       ';nwr[tourism~"^(hostel|hotel|guest_house|motel|museum|attraction)$"]' + around +
       ';nwr[aeroway~"^(aerodrome|terminal)$"]' + around +
       ';nwr[shop]' + around + ';nwr[office][name]' + around + ';);out body center;';
@@ -85,12 +89,13 @@ module.exports = async function nearby(req, res) {
       if (!position.every(Number.isFinite)) continue;
       const type = tags.aeroway === 'terminal' ? 'airport terminal'
         : tags.aeroway === 'aerodrome' ? 'airport'
-        : tags.tourism || tags.shop || tags.amenity || tags.office;
-      const group = type === 'airport' || type === 'airport terminal' ? 'Airports'
+        : tags.tourism || tags.shop || tags.amenity || tags.office || tags.emergency ||
+          tags.railway || tags.public_transport || tags.highway;
+      const group = serviceCategory(type) || (type === 'airport' || type === 'airport terminal' ? 'Airports'
         : type === 'hostel' ? 'Hostels'
         : /^(hotel|guest_house|motel)$/.test(type) ? 'Other stays'
         : /^(restaurant|fast_food|cafe|pub|bar)$/.test(type) ? 'Food & drink'
-        : tags.shop || tags.office ? 'Businesses' : 'Other';
+        : tags.shop || tags.office ? 'Businesses' : 'Other');
       const address = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
       const label = type === 'airport' && tags.iata ? (name || 'Airport') + ' (' + tags.iata + ')' : name;
       places.push({ name: label, type: type.replaceAll('_', ' '), group, position, address });

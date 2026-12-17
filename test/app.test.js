@@ -361,3 +361,16 @@ test('town without an airport alias offers nearby passenger airports', async t =
   assert.equal(result.nearby, true);
   assert.equal(result.airports[0].code, 'EWR');
 });
+
+test('Transport and Police & public safety stay separate on saved and new maps', () => {
+  const serviceCategory = require('../public/map/services');
+  for (const type of ['bus_stop', 'bus station', 'taxi', 'train station entrance', 'subway', 'tram stop', 'ferry_terminal']) {
+    assert.equal(serviceCategory(type), 'Transport');
+  }
+  for (const type of ['police', 'police box', 'fire_station', 'ambulance station', 'rescue station']) {
+    assert.equal(serviceCategory(type), 'Police & public safety');
+  }
+  for (const type of ['fuel', 'parking', 'charging station', 'car rental', 'bicycle rental', 'hospital', 'airport']) {
+    assert.equal(serviceCategory(type), null);
+  }
+});

@@ -42,7 +42,8 @@ const categories = [
   ['Nightlife', '#a42a62', /^(pub|bar|nightclub|biergarten)$/, 'M2 4h20L12 14zM12 14v7M7 21h10M7 9h10'],
   ['Shopping', '#17664d', /^(shop|mall|clothes|supermarket|convenience|marketplace|grocery|department store)$/, 'M5 8h14l2 13H3zM9 11V6a3 3 0 0 1 6 0v5'],
   ['Sights', '#96600b', /^(museum|gallery|attraction|viewpoint|monument|park|memorial|zoo|theatre|castle|tourism|artwork|temple|place of worship)$/, 'M2 9l10-6 10 6zM6 12v6m6-6v6m6-6v6M3 21h18'],
-  ['Transport', '#006886', /^(bus stop|bus station|station|subway entrance|taxi|parking|fuel|tram stop|bicycle rental|car rental)$/, 'M5 18V5q0-2 2-2h10q2 0 2 2v13zM5 12h14M8 15h1m6 0h1M7 18v3m10-3v3'],
+  ['Transport', '#006886', null, 'M5 18V5q0-2 2-2h10q2 0 2 2v13zM5 12h14M8 15h1m6 0h1M7 18v3m10-3v3'],
+  ['Police & public safety', '#263f79', null, 'M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 11l3 3 5-6'],
   ['Health', '#ab2337', /^(hospital|clinic|pharmacy|doctors|dentist|healthcare)$/, 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
   ['Banks', '#21665f', /^(bank|bureau de change|money exchange)$/, 'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h1m12 0h1'],
   ['ATMs', '#345879', /^atm$/, 'M3 10V3h18v7M6 7h12M8 7v14h8V7M10 14a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
@@ -53,6 +54,8 @@ const categories = [
 }));
 
 function categoryFor(place) {
+  const service = serviceCategory(place.type);
+  if (service) return categories.find(c => c.label === service);
   return categories.find(c => c.pattern?.test(place.type.replaceAll('_', ' ').toLowerCase())) ||
     categories.find(c => c.label === (place.group === 'Businesses' ? 'Shopping' : 'Other'));
 }
