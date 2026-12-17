@@ -189,9 +189,39 @@ function directions(place, initial) {
   if (initial) map.fitBounds(line.getBounds().extend(origin).extend(place.position), { padding: [38, 38], maxZoom: 18 });
 }
 
+function airportOptions(container, airports) {
+  container.replaceChildren();
+  container.hidden = !airports.length;
+  if (!airports.length) return;
+  const note = document.createElement('p');
+  note.textContent = 'Choose a Bangkok airport. Saving a new area replaces your current map.';
+  container.append(note);
+  for (const airport of airports) {
+    const button = document.createElement('button');
+    button.className = 'outline';
+    const local = saved?.places.find(p => p.type === 'airport' && p.name.includes('(' + airport.code + ')'));
+    button.textContent = (local ? 'Show ' : 'Save ') + airport.name;
+    button.onclick = () => {
+      if (local) {
+        el('map').scrollIntoView({ block: 'nearest' });
+        map.setView(local.position, 16, { animate: false });
+        openPlace({ ...local, distance: Math.round(map.distance(origin, local.position)) });
+      } else if (!navigator.onLine) {
+        note.textContent = 'Connect to the internet to save this airport area.';
+      } else {
+        el('city').value = airport.code;
+        download({ city: airport.code });
+      }
+    };
+    container.append(button);
+  }
+}
+
 function showPlaces() {
   map.closePopup();
   const query = el('filter').value.trim().toLowerCase();
+  const airports = bangkokAirports(query);
+  airportOptions(el('nearby-airports'), airports);
   const results = document.createDocumentFragment();
   visiblePlaces = saved.places.filter(p => (!selected.size || selected.has(p.category.label)) &&
     !(hideAtms.checked && p.category.label === 'ATMs') &&
@@ -199,7 +229,7 @@ function showPlaces() {
     .map(p => ({ ...p, distance: Math.round(map.distance(origin, p.position)) }))
     .filter(p => p.distance <= 1000).sort((a, b) => a.distance - b.distance);
   el('count').textContent = visiblePlaces.length
-    ? visiblePlaces.length + ' places · nearest first' : 'No matches. Try All places or clear your search.';
+    ? visiblePlaces.length + ' places · nearest first' : airports.length ? '' : 'No matches. Try All places or clear your search.';
   for (const p of visiblePlaces) {
     const button = document.createElement('button');
     button.innerHTML = p.category.icon;
@@ -248,11 +278,22 @@ async function download(params, label) {
     const response = await fetch('/api/map?' + new URLSearchParams(params), { signal: AbortSignal.timeout(30000) });
     const data = await response.json();
     if (!response.ok) return message(data.error);
+    if (data.airports) {
+      airportOptions(el('airport-options'), data.airports);
+      return message('Choose an airport above.');
+    }
     const next = { ...data, label: data.label || label, time: Date.now() };
     localStorage.setItem(storageKey, JSON.stringify(next));
     saved = next;
+    airportOptions(el('airport-options'), []);
     el('filter').value = '';
     draw();
+    const airport = params.city && bangkokAirports(params.city)[0];
+    if (airport) {
+      const place = saved.places.find(p => p.type === 'airport' && p.name.includes('(' + airport.code + ')'));
+      if (place) openPlace({ ...place, distance: Math.round(map.distance(origin, place.position)) });
+      el('map').scrollIntoView({ block: 'nearest' });
+    }
     message(await ready ? 'Ready offline.' : 'Map stored, but offline page access is unavailable.');
   } catch (error) {
     message(error.name === 'QuotaExceededError' ? 'Not enough browser storage to save this area.'
@@ -270,8 +311,15 @@ function refresh() {
 function checkAge() {
   if (navigator.onLine && !document.hidden && saved && Date.now() - saved.time >= 86400000) refresh();
 }
+el('city').oninput = () => airportOptions(el('airport-options'), bangkokAirports(el('city').value));
 document.querySelector('form').onsubmit = event => {
   event.preventDefault();
+  const airports = bangkokAirports(el('city').value);
+  if (airports.length > 1 || (airports.length && !navigator.onLine)) {
+    airportOptions(el('airport-options'), airports);
+    el('airport-options').querySelector('button').focus();
+    return;
+  }
   download({ city: el('city').value.trim() });
 };
 function stopLocation(reason = '') {

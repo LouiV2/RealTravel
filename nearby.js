@@ -1,4 +1,5 @@
 const readTiles = require('./map-tiles');
+const bangkokAirports = require('./public/map/airports');
 const { findWeatherLocation } = require('./weather');
 
 module.exports = async function nearby(req, res) {
@@ -14,7 +15,9 @@ module.exports = async function nearby(req, res) {
 
   try {
     const signal = AbortSignal.timeout(25000);
-    const location = city ? await findWeatherLocation(city, '', signal) : null;
+    const airports = city ? bangkokAirports(city) : [];
+    if (airports.length > 1) return res.json({ airports });
+    const location = airports[0] || (city ? await findWeatherLocation(city, '', signal) : null);
     if (city && !location) return res.status(404).json({ error: 'City not found. Check the spelling or try the city name alone.' });
     const center = [location?.latitude ?? Number(lat), location?.longitude ?? Number(lon)];
     // A bounding box uses the spatial index. The browser filters exact distances.

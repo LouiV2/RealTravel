@@ -312,3 +312,16 @@ test('server starts without synchronous ES module support', () => {
     cwd: require('node:path').resolve(__dirname, '..')
   });
 });
+
+test('Bangkok airport offers both airports and resolves names and codes', async () => {
+  const lookup = require('../public/map/airports');
+  const response = await fetch(base + '/api/map?city=Bangkok%20airport');
+  const { airports } = await response.json();
+  assert.deepEqual(airports.map(a => a.code), ['BKK', 'DMK']);
+  for (const airport of airports) {
+    assert.deepEqual(lookup(airport.name), [airport]);
+    assert.deepEqual(lookup(airport.code), [airport]);
+  }
+  assert.deepEqual(lookup('Bangkok International Airport, Thailand'), airports);
+  assert.deepEqual(lookup('Bangkok'), []);
+});

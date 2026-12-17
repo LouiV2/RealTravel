@@ -30,3 +30,6 @@ legend{font-weight:700;padding:0}
 #walk-summary{margin:.6rem 0}
 #steps{padding-left:1.4rem;max-height:13rem;overflow:auto;line-height:1.6}
 .leaflet-popup-content button{margin-top:.55rem;font-size:.9rem}
+#airport-options,#nearby-airports{margin:.6rem 0;padding:.8rem;background:white;border-radius:12px}
+#airport-options p,#nearby-airports p{margin:0 0 .5rem}
+#airport-options button,#nearby-airports button{margin:.2rem;max-width:100%;white-space:normal}
