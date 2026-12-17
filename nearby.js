@@ -71,7 +71,8 @@ module.exports = async function nearby(req, res) {
       const type = tags.aeroway === 'terminal' ? 'airport terminal'
         : tags.aeroway === 'aerodrome' ? 'airport'
         : tags.tourism || tags.shop || tags.amenity || tags.office;
-      const group = type === 'hostel' ? 'Hostels'
+      const group = type === 'airport' || type === 'airport terminal' ? 'Airports'
+        : type === 'hostel' ? 'Hostels'
         : /^(hotel|guest_house|motel)$/.test(type) ? 'Other stays'
         : /^(restaurant|fast_food|cafe|pub|bar)$/.test(type) ? 'Food & drink'
         : tags.shop || tags.office ? 'Businesses' : 'Other';

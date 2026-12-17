@@ -257,7 +257,7 @@ test('offline map validates searches, returns streets and places, and rejects pa
   assert.equal(calls, 0);
   const data = await (await request(url + 'city=Paris')).json();
   assert.equal(data.roads.length, 1);
-  assert.deepEqual(data.places.map(place => place.group), ['Hostels', 'Food & drink', 'Businesses', 'Other']);
+  assert.deepEqual(data.places.map(place => place.group), ['Hostels', 'Food & drink', 'Businesses', 'Airports']);
   assert.equal(data.places[3].type, 'airport');
   assert.equal(data.places[3].name, 'Test Airport (ABC)');
   assert.equal((await request(url + 'lat=48&lon=2')).status, 503);
