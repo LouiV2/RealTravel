@@ -1,4 +1,4 @@
-const cacheName = 'realtravel-map-v1';
+const cacheName = 'realtravel-map-v2';
 const assets = ['/map/', '/map/map.js', '/map/map.css', '/map/leaflet/leaflet.js',
   '/map/leaflet/leaflet.css', '/styles.css'];
 self.addEventListener('install', event => {

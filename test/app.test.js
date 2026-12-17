@@ -234,6 +234,7 @@ test('offline map validates searches, returns streets and places, and rejects pa
   const url = base + '/api/map?';
   let calls = 0;
   t.mock.method(global, 'fetch', async endpoint => {
+    if (typeof endpoint === 'string') return new Response(null, { status: 503 });
     calls++;
     if (endpoint.hostname === 'geocoding-api.open-meteo.com') {
       return Response.json({ results: [{ name: 'Paris', latitude: 48, longitude: 2 }] });
@@ -278,4 +279,26 @@ test('offline map accepts Bangkok, Thialand without ignoring unrelated countries
   assert.equal((await searchCity('Bangkok, Japan')).status, 404);
   results.push({ ...bangkok, latitude: 14 });
   assert.equal((await searchCity('Bangkok, Thialand')).status, 404);
+});
+
+test('map resolves Harrison NJ with US punctuation and state abbreviations', async t => {
+  const request = fetch;
+  t.mock.method(global, 'fetch', async url => {
+    if (typeof url === 'string') return new Response(null, { status: 503 });
+    if (url.hostname === 'geocoding-api.open-meteo.com') {
+      assert.equal(url.searchParams.get('name'), 'Harrison');
+      const town = { name: 'Harrison', country: 'United States', country_code: 'US' };
+      return Response.json({ results: [
+        { ...town, admin1: 'Arkansas', latitude: 36, longitude: -93 },
+        { ...town, admin1: 'New Jersey', latitude: 40.74649, longitude: -74.15626 }
+      ] });
+    }
+    return Response.json({ elements: [{ tags: { shop: 'bakery' }, lat: 40.746, lon: -74.156 }] });
+  });
+  for (const city of ['Harrison NJ, U.S.', 'Harrison, NJ', 'Harrison NJ', 'Harrison, NJ, USA']) {
+    const response = await request(base + '/api/map?' + new URLSearchParams({ city }));
+    const data = await response.json();
+    assert.equal(data.label, 'Harrison, New Jersey, United States');
+    assert.deepEqual(data.center, [40.74649, -74.15626]);
+  }
 });

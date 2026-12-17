@@ -1,3 +1,4 @@
+const readTiles = require('./map-tiles');
 const { findWeatherLocation } = require('./weather');
 
 module.exports = async function nearby(req, res) {
@@ -26,8 +27,10 @@ module.exports = async function nearby(req, res) {
       'nwr[amenity~"^(restaurant|cafe|bar|pub|fast_food|pharmacy|bank|hospital|clinic|atm|fuel)$"]' + around +
       ';nwr[tourism~"^(hostel|hotel|guest_house|motel|museum|attraction)$"]' + around +
       ';nwr[shop]' + around + ';nwr[office][name]' + around + ';);out body center;';
-    let elements;
+    let elements = await readTiles(center, dy, dx,
+      AbortSignal.any([signal, AbortSignal.timeout(8000)])).catch(() => null);
     for (const host of ['overpass-api.de', 'overpass.private.coffee']) {
+      if (elements) break;
       const url = new URL('https://' + host + '/api/interpreter');
       url.searchParams.set('data', query);
       try {
@@ -72,7 +75,7 @@ module.exports = async function nearby(req, res) {
       const address = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
       places.push({ name, type: type.replaceAll('_', ' '), group, position, address });
     }
-    res.json({ center, roads, places, label: location && [location.name, location.country].filter(Boolean).join(', ') });
+    res.json({ center, roads, places, label: location && [location.name, location.country_code === 'US' && location.admin1, location.country].filter(Boolean).join(', ') });
   } catch {
     res.status(503).json({ error: 'Map data unavailable. Try again in a few minutes.' });
   }

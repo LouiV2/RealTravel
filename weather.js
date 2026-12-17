@@ -20,8 +20,41 @@ function swappedLetters(input, expected) {
   return false;
 }
 
+const states = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas',
+  CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+  DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii',
+  ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine',
+  MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota',
+  MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska',
+  NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico',
+  NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio',
+  OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island',
+  SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas',
+  UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington',
+  WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming'
+};
+
 async function findWeatherLocation(name, country, signal) {
-  const [city, ...qualifiers] = name.split(',').map(part => part.trim()).filter(Boolean);
+  let [city, ...qualifiers] = name.split(',').map(part => part.trim()).filter(Boolean);
+  if (!city) return;
+  const us = /^(?:u\.?s\.?(?:a\.?)?|united states(?: of america)?)$/i;
+  if (us.test(qualifiers.at(-1))) {
+    qualifiers.pop();
+    country = 'US';
+  }
+  const originalCity = city;
+  const originalRegions = [...qualifiers];
+  const originalCountry = country;
+  const suffix = city.match(/^(.+)\s+([a-z]{2})$/i);
+  const code = (qualifiers[0] || suffix?.[2])?.toUpperCase();
+  if (Object.hasOwn(states, code) && (!country || us.test(country)) &&
+      (country || qualifiers.length || suffix[2] === code)) {
+    if (!qualifiers.length) city = suffix[1];
+    qualifiers[0] = states[code];
+    country = 'US';
+  }
   const lookup = async (search, regions) => {
     const { results = [] } = await readWeatherData(geocodingUrl, {
       name: search, count: '15', language: 'en'
@@ -40,6 +73,10 @@ async function findWeatherLocation(name, country, signal) {
   };
 
   const place = await lookup(city, country ? [...qualifiers, country] : qualifiers);
+  // State and country codes can overlap (for example CA and IN).
+  if (!place && !originalCountry && country === 'US') {
+    return lookup(originalCity, originalRegions);
+  }
   if (place || country || qualifiers.length) return place;
 
   // Handle searches such as “Madrid Spain” as well as “Madrid, Spain”.
