@@ -43,7 +43,8 @@ const categories = [
   ['Sights', '#96600b', /^(museum|gallery|attraction|viewpoint|monument|park|memorial|zoo|theatre|castle|tourism|artwork|temple|place of worship)$/, 'M2 9l10-6 10 6zM6 12v6m6-6v6m6-6v6M3 21h18'],
   ['Transport', '#006886', /^(bus stop|bus station|station|subway entrance|taxi|parking|fuel|tram stop|bicycle rental|car rental)$/, 'M5 18V5q0-2 2-2h10q2 0 2 2v13zM5 12h14M8 15h1m6 0h1M7 18v3m10-3v3'],
   ['Health', '#ab2337', /^(hospital|clinic|pharmacy|doctors|dentist|healthcare)$/, 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
-  ['Money', '#21665f', /^(bank|atm|bureau de change|money exchange)$/, 'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h1m12 0h1'],
+  ['Banks', '#21665f', /^(bank|bureau de change|money exchange)$/, 'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h1m12 0h1'],
+  ['ATMs', '#345879', /^atm$/, 'M3 10V3h18v7M6 7h12M8 7v14h8V7M10 14a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
   ['Other', '#485767', null, 'M12 21s-8-7-8-12a8 8 0 1 1 16 0c0 5-8 12-8 12zM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0']
 ].map(([label, color, pattern, path]) => ({
   label, pattern,
@@ -56,10 +57,13 @@ function categoryFor(place) {
 }
 
 const preferenceKey = 'realtravel.map.categories';
+const hideAtms = el('hide-atms');
 const selected = new Set();
 try {
+  hideAtms.checked = localStorage.getItem('realtravel.map.hideAtms') === 'true';
   const labels = JSON.parse(localStorage.getItem(preferenceKey));
   if (Array.isArray(labels)) {
+    if (labels.includes('Money')) labels.push('Banks', 'ATMs');
     for (const c of categories) if (labels.includes(c.label)) selected.add(c.label);
   }
 } catch { /* Keep all categories visible if storage is unavailable. */ }
@@ -70,22 +74,29 @@ function syncButtons() {
     button.setAttribute('aria-pressed', String(active));
   }
 }
+function applyPreferences() {
+  if (hideAtms.checked) selected.delete('ATMs');
+  syncButtons();
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify([...selected]));
+    localStorage.setItem('realtravel.map.hideAtms', String(hideAtms.checked));
+  } catch {
+    message('Preferences apply only to this visit. Browser storage is unavailable.');
+  }
+  showPlaces();
+}
+hideAtms.onchange = applyPreferences;
 for (const { label, icon } of [{ label: '', icon: '' }, ...categories]) {
   const button = document.createElement('button');
   button.type = 'button';
   button.value = label;
   button.innerHTML = icon + (label || 'All places');
   button.onclick = () => {
+    if (!label || label === 'ATMs') hideAtms.checked = false;
     if (!label) selected.clear();
     else if (selected.has(label)) selected.delete(label);
     else selected.add(label);
-    syncButtons();
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify([...selected]));
-    } catch {
-      message('Preferences apply only to this visit. Browser storage is unavailable.');
-    }
-    showPlaces();
+    applyPreferences();
   };
   el('categories').append(button);
 }
@@ -130,6 +141,7 @@ function showPlaces() {
   const query = el('filter').value.trim().toLowerCase();
   const results = document.createDocumentFragment();
   visiblePlaces = saved.places.filter(p => (!selected.size || selected.has(p.category.label)) &&
+    !(hideAtms.checked && p.category.label === 'ATMs') &&
     [p.name, p.type, p.address, p.category.label].join(' ').toLowerCase().includes(query))
     .map(p => ({ ...p, distance: Math.round(map.distance(origin, p.position)) }))
     .filter(p => p.distance <= 1000).sort((a, b) => a.distance - b.distance);
