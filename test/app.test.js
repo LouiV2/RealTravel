@@ -325,3 +325,39 @@ test('Bangkok airport offers both airports and resolves names and codes', async 
   assert.deepEqual(lookup('Bangkok International Airport, Thailand'), airports);
   assert.deepEqual(lookup('Bangkok'), []);
 });
+
+test('airport directory matches cities, aliases, accents, countries and IATA codes worldwide', async () => {
+  const lookup = require('../public/map/airports');
+  const cases = {
+    'Tokyo airport': ['HND', 'NRT'],
+    'Tokyo, Japan airport': ['HND', 'NRT'],
+    'London airports, UK': ['LHR', 'LGW', 'STN', 'LTN'],
+    'New York airport': ['JFK', 'LGA', 'EWR'],
+    'Sao Paulo airport': ['GRU', 'CGH'],
+    'Nairobi airport': ['NBO'],
+    'Auckland airport': ['AKL'],
+    'Frankfurt airport': ['FRA'],
+    'Haneda': ['HND'],
+    'Don Muang': ['DMK'],
+    'nrt': ['NRT']
+  };
+  for (const [query, expected] of Object.entries(cases)) {
+    const matches = lookup(query).map(a => a.code);
+    for (const code of expected) assert.ok(matches.includes(code), query + ' missing ' + code);
+    assert.equal(new Set(matches).size, matches.length);
+  }
+  assert.equal(lookup('Tokyo').length, 0);
+  assert.ok(lookup('Paris airport, France').every(a => a.country === 'FR'));
+  const choices = await (await fetch(base + '/api/map?city=Tokyo%20airport')).json();
+  assert.deepEqual(choices.airports.map(a => a.code), ['HND', 'NRT']);
+});
+
+test('town without an airport alias offers nearby passenger airports', async t => {
+  const request = fetch;
+  t.mock.method(global, 'fetch', async () => Response.json({
+    results: [{ name: 'Exampletown', latitude: 40.74649, longitude: -74.15626 }]
+  }));
+  const result = await (await request(base + '/api/map?city=Exampletown%20airport')).json();
+  assert.equal(result.nearby, true);
+  assert.equal(result.airports[0].code, 'EWR');
+});

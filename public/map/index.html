@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/map/leaflet/leaflet.css">
   <link rel="stylesheet" href="/map/map.css">
   <script defer src="/map/leaflet/leaflet.js"></script>
+  <script defer src="/map/airport-data.js"></script>
   <script defer src="/map/airports.js"></script>
   <script defer src="/map/walk.js"></script>
   <script defer src="/map/map.js"></script>
@@ -19,7 +20,7 @@
     <h1>Offline map</h1>
     <p>Save one area on this device. A new search replaces it after download. Bookmark this page to reopen it offline.</p>
     <form>
-      <input id="city" aria-label="City or Bangkok airport" placeholder="City, country or Bangkok airport" required maxlength="100">
+      <input id="city" aria-label="City or airport" placeholder="City, country or airport" required maxlength="100">
       <button>Save map</button>
       <button type="button" id="locate" class="outline">Use my location</button>
     </form>
@@ -55,7 +56,7 @@
         </div>
       </div>
     </section>
-    <p class="note"><a href="https://openfreemap.org/">OpenFreeMap</a> &middot; &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &middot; Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · City search by <a href="https://open-meteo.com/">Open-Meteo</a>. Listings may be incomplete.</p>
+    <p class="note"><a href="https://openfreemap.org/">OpenFreeMap</a> &middot; &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &middot; Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · Airport directory from <a href="https://ourairports.com/data/">OurAirports</a>. City search by <a href="https://open-meteo.com/">Open-Meteo</a>. Listings may be incomplete.</p>
   </main>
 </body>
 </html>

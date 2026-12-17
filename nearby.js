@@ -1,5 +1,5 @@
 const readTiles = require('./map-tiles');
-const bangkokAirports = require('./public/map/airports');
+const findAirports = require('./public/map/airports');
 const { findWeatherLocation } = require('./weather');
 
 module.exports = async function nearby(req, res) {
@@ -15,8 +15,15 @@ module.exports = async function nearby(req, res) {
 
   try {
     const signal = AbortSignal.timeout(25000);
-    const airports = city ? bangkokAirports(city) : [];
+    const airports = city ? findAirports(city) : [];
     if (airports.length > 1) return res.json({ airports });
+    if (city && !airports.length && /\bairports?\b/i.test(city)) {
+      const town = city.replace(/\b(international|intl|airports?)\b/gi, ' ').trim();
+      const place = town && await findWeatherLocation(town, '', signal);
+      const nearby = place && findAirports.near(place);
+      if (nearby?.length) return res.json({ airports: nearby, nearby: true });
+      return res.status(404).json({ error: 'No airport found. Try a city and country or a three-letter airport code.' });
+    }
     const location = airports[0] || (city ? await findWeatherLocation(city, '', signal) : null);
     if (city && !location) return res.status(404).json({ error: 'City not found. Check the spelling or try the city name alone.' });
     const center = [location?.latitude ?? Number(lat), location?.longitude ?? Number(lon)];
@@ -88,7 +95,13 @@ module.exports = async function nearby(req, res) {
       const label = type === 'airport' && tags.iata ? (name || 'Airport') + ' (' + tags.iata + ')' : name;
       places.push({ name: label, type: type.replaceAll('_', ' '), group, position, address });
     }
-    res.json({ center, roads, places, label: location && [location.name, location.country_code === 'US' && location.admin1, location.country].filter(Boolean).join(', ') });
+    const airport = airports[0];
+    if (airport && !places.some(p => p.type === 'airport' && p.name.includes('(' + airport.code + ')') &&
+        Math.hypot(p.position[0] - center[0], (p.position[1] - center[1]) * Math.cos(y * Math.PI / 180)) < 0.0089)) {
+      places.push({ name: airport.name, position: center, type: 'airport', group: 'Airports', address: '' });
+    }
+    res.json({ center, roads, places, airportCode: airport?.code,
+      label: airport?.name || (location && [location.name, location.country_code === 'US' && location.admin1, location.country].filter(Boolean).join(', ')) });
   } catch {
     res.status(503).json({ error: 'Map data unavailable. Try again in a few minutes.' });
   }
