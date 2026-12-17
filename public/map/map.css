@@ -33,3 +33,5 @@ legend{font-weight:700;padding:0}
 #airport-options,#nearby-airports{margin:.6rem 0;padding:.8rem;background:white;border-radius:12px}
 #airport-options p,#nearby-airports p{margin:0 0 .5rem}
 #airport-options button,#nearby-airports button{margin:.2rem;max-width:100%;white-space:normal}
+.street-label{pointer-events:none}
+.street-label span{display:block;width:max-content;white-space:nowrap;font:600 12px system-ui;color:#35483f;text-shadow:-2px 0 white,2px 0 white,0 -2px white,0 2px white,0 0 4px white}

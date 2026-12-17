@@ -112,17 +112,70 @@ function placeContent(p) {
   return content;
 }
 
+function streetLabels(center) {
+  const size = map.getSize();
+  const screen = L.bounds([12, 12], [size.x - 12, size.y - 12]);
+  const candidates = [];
+  for (const road of saved.roads) {
+    if (!road.name || /^(water|rail|transit|ferry|aerialway)$/.test(road.type)) continue;
+    let a = map.latLngToContainerPoint(road.points[0]);
+    for (let i = 1; i < road.points.length; i++) {
+      const b = map.latLngToContainerPoint(road.points[i]);
+      const clipped = L.LineUtil.clipSegment(a, b, screen);
+      a = b;
+      if (!clipped) continue;
+      const [start, end] = clipped;
+      const length = start.distanceTo(end);
+      if (length < 24) continue;
+      const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
+      const major = /^(primary|secondary|tertiary|trunk|motorway)$/.test(road.type);
+      for (const fraction of length > 140 ? [0.5, 0.25, 0.75] : [0.5]) {
+        const point = start.add(end.subtract(start).multiplyBy(fraction));
+        candidates.push({ point, length, name: road.name, priority: length + (major ? 100 : 0),
+          angle: angle > 90 ? angle - 180 : angle < -90 ? angle + 180 : angle });
+      }
+    }
+  }
+  const boxes = [];
+  const names = new Set();
+  const context = document.createElement('canvas').getContext('2d');
+  context.font = '600 12px system-ui';
+  for (const { point, name, angle, length } of candidates.sort((a, b) => b.priority - a.priority)) {
+    if (boxes.length >= Math.ceil(size.x * size.y / 19000)) break;
+    if (names.has(name)) continue;
+    const half = context.measureText(name).width / 2 + 5;
+    if (length < half * 0.7) continue;
+    const radians = angle * Math.PI / 180;
+    const pad = L.point(half * Math.abs(Math.cos(radians)) + 10, half * Math.abs(Math.sin(radians)) + 10);
+    const box = L.bounds(point.subtract(pad), point.add(pad));
+    if (!screen.contains(box) || box.intersects(L.bounds(center.subtract([12, 12]), center.add([12, 12]))) ||
+        boxes.some(other => other.intersects(box))) continue;
+    if (point.x < 95 && point.y < 110 || box.max.y > size.y - 26) continue;
+    const label = document.createElement('span');
+    label.textContent = name;
+    label.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg)';
+    const icon = L.divIcon({ className: 'street-label', html: label, iconSize: [0, 0] });
+    L.marker(map.containerPointToLatLng(point), { icon, interactive: false, keyboard: false }).addTo(markers);
+    names.add(name);
+    boxes.push(box);
+  }
+  return boxes;
+}
+
 // Give the nearest places priority when icons would overlap at this zoom.
 function renderIcons() {
   markers.clearLayers();
   const bounds = map.getBounds().pad(0.05);
   const occupied = [];
   const center = map.latLngToContainerPoint(dot.getLatLng());
+  const labels = streetLabels(center);
   for (const p of visiblePlaces) {
     if (!bounds.contains(p.position)) continue;
     const point = map.latLngToContainerPoint(p.position);
     const anchor = point.distanceTo(center) < 28 ? [16, point.y <= center.y ? 44 : -12] : [16, 16];
     const iconCenter = point.add([0, 16 - anchor[1]]);
+    if (visiblePlaces.length > 20 && occupied.length > 0 && labels.some(box =>
+      box.intersects(L.bounds(iconCenter.subtract([16, 16]), iconCenter.add([16, 16]))))) continue;
     if (occupied.some(other => iconCenter.distanceTo(other) < 34)) continue;
     occupied.push(iconCenter);
     const title = [p.name, p.type].filter(Boolean).join(' · ');
