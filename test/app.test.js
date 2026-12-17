@@ -246,7 +246,8 @@ test('offline map validates searches, returns streets and places, and rejects pa
         { tags: { highway: 'primary' }, geometry: [{ lat: 48, lon: 2 }, { lat: 48.001, lon: 2 }] },
         { tags: { tourism: 'hostel', name: 'Stay' }, center: { lat: 48, lon: 2 } },
         { tags: { amenity: 'restaurant' }, lat: 48, lon: 2 },
-        { tags: { shop: 'bakery' }, lat: 48, lon: 2 }
+        { tags: { shop: 'bakery' }, lat: 48, lon: 2 },
+        { tags: { aeroway: 'aerodrome', name: 'Test Airport', iata: 'ABC' }, center: { lat: 48, lon: 2 } }
       ]
     });
   });
@@ -256,7 +257,9 @@ test('offline map validates searches, returns streets and places, and rejects pa
   assert.equal(calls, 0);
   const data = await (await request(url + 'city=Paris')).json();
   assert.equal(data.roads.length, 1);
-  assert.deepEqual(data.places.map(place => place.group), ['Hostels', 'Food & drink', 'Businesses']);
+  assert.deepEqual(data.places.map(place => place.group), ['Hostels', 'Food & drink', 'Businesses', 'Other']);
+  assert.equal(data.places[3].type, 'airport');
+  assert.equal(data.places[3].name, 'Test Airport (ABC)');
   assert.equal((await request(url + 'lat=48&lon=2')).status, 503);
   assert.match(await (await request(base)).text(), /href="\/map\/"/);
   assert.equal((await request(base + '/map/')).status, 200);

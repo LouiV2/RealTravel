@@ -32,6 +32,7 @@ function updatePosition() {
 }
 
 const categories = [
+  ['Airports', '#185698', /^(airport|aerodrome|airport terminal)$/, 'M12 2q2 0 2 3v4l8 5v2l-8-2v4l3 2v2l-5-1-5 1v-2l3-2v-4l-8 2v-2l8-5V5q0-3 2-3Z'],
   ['Hotels', '#374ba1', /^(hotel|motel|resort)$/, 'M4 21V3h16v18M2 21h20M8 7h2m4 0h2M8 11h2m4 0h2M10 21v-5h4v5'],
   ['Hostels', '#80378b', /^hostel$/, 'M3 3v18M21 3v18M3 9h18M3 18h18M6 6h4M6 15h4M16 9v12m0-8h5'],
   ['Other stays', '#654896', /^(guest house|apartments?|chalet|lodging|camp site|bed and breakfast)$/, 'M2 11l10-8 10 8M5 9v12h14V9M10 21v-7h4v7'],

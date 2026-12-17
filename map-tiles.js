@@ -24,23 +24,24 @@ async function readTiles([lat, lon], dy, dx, signal) {
     if (!response.ok) throw Error('Tile unavailable');
     const bytes = new Uint8Array(await response.arrayBuffer());
     const { layers } = new VectorTile(new Pbf(bytes));
-    for (const key of ['transportation', 'waterway', 'poi']) {
+    for (const key of ['transportation', 'waterway', 'poi', 'aerodrome_label']) {
       const layer = layers[key];
       if (!layer) continue;
       for (let i = 0; i < layer.length; i++) {
         const feature = layer.feature(i);
         const props = feature.properties;
         const name = props.name_en || props.name || '';
-        const type = props.subclass || props.class;
+        const airport = key === 'aerodrome_label';
+        const type = airport ? 'airport' : props.subclass || props.class;
         const { geometry } = feature.toGeoJSON(x, y, zoom);
-        if (key === 'poi' && geometry.type === 'Point') {
+        if ((key === 'poi' || airport) && geometry.type === 'Point') {
           const [px, py] = geometry.coordinates;
           if (!type || Math.hypot((px - lon) / dx, (py - lat) / dy) > 1) continue;
           const id = [name, type, px.toFixed(5), py.toFixed(5)].join('|');
           if (seen.has(id)) continue;
           seen.add(id);
           const kind = ['shop', 'grocery', 'clothing', 'office'].includes(props.class) ? 'shop' : 'amenity';
-          elements.push({ tags: { name, [kind]: type }, lat: py, lon: px });
+          elements.push({ tags: { name, [kind]: type, iata: props.iata }, lat: py, lon: px });
         } else if (feature.type === 2 && key !== 'poi') {
           const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
           for (const line of lines) {
