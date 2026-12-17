@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:map": "node scripts/check-map.js"
   },
   "engines": {
     "node": "22.x"
@@ -14,5 +15,8 @@
     "cldr-core": "^48.2.0",
     "express": "5.2.1",
     "pbf": "^4.0.2"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

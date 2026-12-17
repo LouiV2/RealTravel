@@ -13,6 +13,10 @@ npm start
 
 Open http://localhost:3000. Run `npm test` for the HTTP integration tests.
 
+## Check the saved map
+
+Run `npm run test:map` with Google Chrome installed and an internet connection. It checks the live site by default. Set `MAP_TEST_URL` to `http://localhost:3000` to test a running local server instead. The checks use isolated browser sessions, simulated coordinates, and live map data for Bangkok and Harrison, NJ. They simulate a day passing by changing the test copy's timestamp.
+
 ## Deploy to Vercel
 
 Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main` as the production branch. Keep Git integration enabled for production deploys on main pushes and preview deploys for other branches. Ensure the production deployment is publicly accessible in Deployment Protection settings.
