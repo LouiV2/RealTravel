@@ -14,7 +14,7 @@ module.exports = async function nearby(req, res) {
   try {
     const signal = AbortSignal.timeout(25000);
     const location = city ? await findWeatherLocation(city, '', signal) : null;
-    if (city && !location) return res.status(404).json({ error: 'City not found. Try adding the country.' });
+    if (city && !location) return res.status(404).json({ error: 'City not found. Check the spelling or try the city name alone.' });
     const center = [location?.latitude ?? Number(lat), location?.longitude ?? Number(lon)];
     // A bounding box uses the spatial index. The browser filters exact distances.
     const [y, x] = center;

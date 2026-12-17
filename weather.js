@@ -10,15 +10,33 @@ async function readWeatherData(endpoint, params, signal) {
   return response.json();
 }
 
+function swappedLetters(input, expected) {
+  if (!expected || input.length < 5 || input.length !== expected.length) return false;
+  for (let i = 0; i < input.length - 1; i++) {
+    if (input[i] === expected[i]) continue;
+    return input[i] === expected[i + 1] && input[i + 1] === expected[i] &&
+      input.slice(i + 2) === expected.slice(i + 2);
+  }
+  return false;
+}
+
 async function findWeatherLocation(name, country, signal) {
   const [city, ...qualifiers] = name.split(',').map(part => part.trim()).filter(Boolean);
   const lookup = async (search, regions) => {
     const { results = [] } = await readWeatherData(geocodingUrl, {
       name: search, count: '15', language: 'en'
     }, signal);
-    return results.find(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude) &&
-      regions.every(region => [place.country, place.country_code, place.admin1, place.admin2, place.admin3]
-        .some(value => normalize(value) === normalize(region))));
+    const candidates = results.filter(place => Number.isFinite(place.latitude) && Number.isFinite(place.longitude));
+    const matches = (place, region) => [place.country, place.country_code, place.admin1, place.admin2, place.admin3]
+      .some(value => normalize(value) === normalize(region));
+    const exact = candidates.find(place => regions.every(region => matches(place, region)));
+    if (exact || country || !regions.length) return exact;
+
+    // Only correct a typed country when the city matches and the result is unambiguous.
+    const alternatives = candidates.filter(place => normalize(place.name) === normalize(search) &&
+      regions.slice(0, -1).every(region => matches(place, region)) &&
+      swappedLetters(normalize(regions.at(-1)), normalize(place.country)));
+    return alternatives.length === 1 ? alternatives[0] : undefined;
   };
 
   const place = await lookup(city, country ? [...qualifiers, country] : qualifiers);

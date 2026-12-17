@@ -260,3 +260,22 @@ test('offline map validates searches, returns streets and places, and rejects pa
   assert.match(await (await request(base)).text(), /href="\/map\/"/);
   assert.equal((await request(base + '/map/')).status, 200);
 });
+
+test('offline map accepts Bangkok, Thialand without ignoring unrelated countries', async t => {
+  const request = fetch;
+  const searchCity = city => request(base + '/api/map?' + new URLSearchParams({ city }));
+  const bangkok = { name: 'Bangkok', country: 'Thailand', latitude: 13.75, longitude: 100.5 };
+  const results = [bangkok];
+  t.mock.method(global, 'fetch', async url => {
+    if (url.hostname === 'geocoding-api.open-meteo.com') return Response.json({ results });
+    return Response.json({ elements: [{ tags: { shop: 'bakery' }, lat: 13.75, lon: 100.5 }] });
+  });
+  for (const city of ['Bangkok, Thialand', 'Bangkok, Thailand', 'Bangkok']) {
+    const response = await searchCity(city);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).label, 'Bangkok, Thailand');
+  }
+  assert.equal((await searchCity('Bangkok, Japan')).status, 404);
+  results.push({ ...bangkok, latitude: 14 });
+  assert.equal((await searchCity('Bangkok, Thialand')).status, 404);
+});
