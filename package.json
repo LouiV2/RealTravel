@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "test:map": "node scripts/check-map.js"
+    "test:map": "node scripts/check-map.js",
+    "test:app": "node scripts/check-app.js"
   },
   "engines": {
     "node": "22.x"
