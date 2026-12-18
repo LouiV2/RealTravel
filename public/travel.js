@@ -931,7 +931,7 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
         <article class="card stack"><h3>Google Street View</h3>
           <div id="street-view"><p role="status">Loading Street View…</p></div>
         </article>
-        <article class="card"><h3>Things to do</h3>
+        <article class="card" id="things-to-do"><h3>Things to do</h3>
           <label for="category">Category</label>
           <select id="category">${Object.keys(activitySearchTerms).map(category => `<option>${category}</option>`).join('')}</select>
           <form id="activity-search" class="activity-search" role="search" aria-label="Search things to do">
