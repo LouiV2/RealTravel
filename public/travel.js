@@ -366,10 +366,6 @@ function showResult(place, scroll = true) {
     </article>
     <p class="actions" style="margin-top:1rem"><button id="review-action" class="outline">Been here? Write a review</button></p>`;
   showDestinationPhoto(results.querySelector('.destination-banner'), place);
-  const advisory = $('#country-advisory');
-  const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
-  advisory.href = place.country ? `${base}/${place.country.toLowerCase().replaceAll(' ', '-')}.html` : `${base}.html`;
-  advisory.textContent = place.country ? `${place.country} travel advisory` : 'Official travel advisories';
   $('#plot').onclick = () => {
     renderJourney(place);
     journey.scrollIntoView();

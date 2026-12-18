@@ -83,7 +83,7 @@ async function refreshAdvisories() {
   } catch {
     advisoryStatus.textContent = displayedAdvisories
       ? 'Live updates are temporarily unavailable. The ticker shows the last advisories retrieved.'
-      : 'Travel advisories are temporarily unavailable. Use the official links above for current guidance.';
+      : 'Travel advisories are temporarily unavailable. Use the official link above for current guidance.';
     advisoryStatus.hidden = false;
   } finally {
     advisoryTimer = setTimeout(refreshAdvisories, advisoryRefreshMs);

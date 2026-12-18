@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Travel advisories | RealTravel</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/advisories/advisories.css">
+  <script defer src="/advisories/advisories.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/"><svg aria-hidden="true" viewBox="56 1 32 32" fill="currentColor"><path d="M58 13 86 3 76 30 69 20 86 3 65 17Z M66 19 67 26 70 22Z"/></svg>RealTravel</a><nav aria-label="Main"><a href="/#discover">Explore</a><a href="/flights/">Flights</a><a href="/stays/">Hotels &amp; Stays</a><a href="/advisories/" aria-current="page">Advisories</a><a href="/map/">Map</a></nav></header>
+  <main class="section">
+    <section class="lookup">
+      <p class="eyebrow">Before you go</p>
+      <h1>Travel advisories</h1>
+      <p>Check travel guidance for Canadians from Global Affairs Canada.</p>
+      <form id="lookup">
+        <label for="country">Country or territory</label>
+        <div class="controls">
+          <input id="country" name="country" list="countries" placeholder="Try Jamaica or Thailand" autocomplete="off" maxlength="80" required>
+          <datalist id="countries"></datalist>
+          <button>Check advisory</button>
+        </div>
+      </form>
+    </section>
+    <p id="status" role="status"></p>
+    <article id="result" class="card" hidden aria-labelledby="name">
+      <p class="eyebrow">Global Affairs Canada</p>
+      <h2 id="name" tabindex="-1"></h2>
+      <p id="advice"></p>
+      <p id="summary"></p>
+      <p id="dates"></p>
+      <a id="full" class="button">Read the full advisory</a>
+    </article>
+    <aside>
+      <h2>Official resources</h2>
+      <p>Guidance can vary by region. Review the full advisory for your route before you travel.</p>
+      <div class="resources">
+        <a href="https://travel.gc.ca/travelling/advisories">Official list from Canada</a>
+        <a href="https://travel.state.gov/en/international-travel/travel-advisories.html">U.S. travel advisories</a>
+        <a href="https://www.gdacs.org/">Global disaster alerts</a>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

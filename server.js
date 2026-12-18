@@ -76,6 +76,32 @@ const destinationNamePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'’()&-]*$/u;
 const normalize = value => value.toLowerCase().normalize('NFD')
   .replace(/\p{M}/gu, '').replace(/[,\s]+/g, ' ').trim();
 
+// Country searches must never fall back to a similarly named city.
+app.get('/api/advisories/countries', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { country } = req.query;
+  if (country !== undefined && (typeof country !== 'string' || country.length > 80 ||
+      !destinationNamePattern.test(country.trim()))) {
+    return res.status(400).json({ error: 'Enter a country or territory name up to 80 characters.' });
+  }
+  try {
+    const { advisories, checkedAt } = await getAdvisories();
+    if (country === undefined) {
+      return res.json(advisories.map(entry => entry.name).sort((a, b) => a.localeCompare(b, 'en')));
+    }
+    const key = normalize(country).replace(/[.’']/g, '');
+    const aliases = new Map([['usa', 'us'], ['united states of america', 'us'], ['uk', 'gb'], ['uae', 'ae']]);
+    const match = advisories.find(entry => normalize(entry.name).replace(/[.’']/g, '') === key) ||
+      advisories.find(entry => entry.countryCode?.toLowerCase() === (aliases.get(key) || key));
+    if (!match) return res.status(404).json({
+      error: 'No matching country or territory in this feed. Check the spelling or browse the official list.'
+    });
+    res.json({ ...match, checkedAt });
+  } catch {
+    res.status(503).json({ error: 'Travel advisories are temporarily unavailable. Check the official list below.' });
+  }
+});
+
 app.get('/api/advisories/destination', async (req, res) => {
   const { destination, country = '' } = req.query;
   if (typeof destination !== 'string' || typeof country !== 'string' ||

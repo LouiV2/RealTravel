@@ -1,0 +1,19 @@
+﻿main.section{max-width:900px;padding-top:1rem}
+.lookup{border-radius:22px;padding:clamp(1.2rem,4vw,3rem);background:linear-gradient(105deg,#092b27fa,#0c302ac9),url('/travel-backdrop.jpg') center/cover;color:white}
+.lookup .eyebrow{color:var(--lime)}
+h1{font-size:clamp(2.1rem,6vw,4rem)}
+form{margin-top:2rem}
+label{display:block;font-weight:700;margin-bottom:.5rem}
+.controls,.resources{display:flex;gap:.75rem;flex-wrap:wrap}
+input{flex:1;min-width:0;min-height:48px}
+button{background:var(--lime);color:var(--ink)}
+#status:not(:empty),article,aside{margin-top:1.5rem}
+#status:empty{display:none}
+article{overflow-wrap:anywhere}
+#name{font-size:2rem;margin-bottom:.6rem}
+#advice{font-weight:700;font-size:1.25rem;background:#f0f4e4;padding:1rem;border-radius:10px}
+#dates{color:var(--muted);font-size:.9rem}
+aside{padding:1.5rem 0;border-top:1px solid var(--line)}
+aside h2{font-size:1.5rem;margin-bottom:.5rem}
+.resources{gap:1rem 1.5rem;color:var(--green);font-weight:700}
+@media(max-width:540px){.controls{flex-direction:column}.controls input{width:100%}}

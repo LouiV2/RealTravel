@@ -85,6 +85,17 @@ test('recovers from feed errors and finds destination advisories beyond the newe
     assert.equal(advisories[0].name, 'Example 11');
     assert.ok(!advisories.some(advisory => advisory.name === 'France' || advisory.name === 'Japan'));
   }
+  const countries = url + '/countries';
+  assert.ok((await (await fetch(countries)).json()).includes('Japan'));
+  for (const country of ['Japan', 'jp', 'JAPAN']) {
+    const response = await fetch(countries + '?country=' + country);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).name, 'Japan');
+  }
+  assert.equal((await fetch(countries + '?country=Osaka')).status, 404);
+  for (const invalid of ['', 'x'.repeat(81), '<script>', 'France&country=Japan']) {
+    assert.equal((await fetch(countries + '?country=' + invalid)).status, 400);
+  }
   const france = await fetch(url + '/destination?destination=Paris&country=France');
   assert.equal(france.status, 200);
   assert.equal((await france.json()).url, 'https://travel.gc.ca/destinations/france');
