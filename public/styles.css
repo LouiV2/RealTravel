@@ -11,6 +11,8 @@ button:hover,.button:hover,.outline:hover{filter:brightness(.86)}
 .top,footer,.section{width:min(1160px,calc(100% - 48px));margin-inline:auto}
 .top,footer,.dialog-heading,.actions,.advisory{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .top{min-height:76px}
+.top .brand{display:inline-flex;align-items:center;gap:.35rem}
+.top .brand svg{width:1.15em;height:1.15em}
 .brand{font:700 1.55rem "Playfair Display",Georgia,serif;text-decoration:none;white-space:nowrap}
 nav{display:flex;align-items:center;gap:1.35rem;flex-wrap:wrap}
 nav a{text-decoration:none;font-weight:600}
