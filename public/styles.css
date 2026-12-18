@@ -89,6 +89,7 @@ textarea{min-height:95px;resize:vertical}
 #plot{display:flex;gap:.65rem;width:min(100%,22rem);min-height:60px;margin:1.5rem auto;padding:.9rem 1rem;font-size:clamp(1.2rem,3vw,1.4rem);border-radius:12px}
 #plot svg{width:clamp(3.75rem,18vw,5.5rem);color:var(--lime);pointer-events:none}
 .price{font-size:1.55rem;font-weight:800;margin-bottom:.5rem}
+#results .price,#results .price-examples dd{color:#14763b}
 .price-note{color:var(--muted)}
 .price-examples{margin-bottom:1rem;border-block:1px solid var(--line)}
 .price-examples summary{padding:.8rem 0;cursor:pointer;font-weight:700}
