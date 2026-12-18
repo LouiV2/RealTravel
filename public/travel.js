@@ -339,7 +339,13 @@ function showResult(place, scroll = true) {
       <h2>${escape(place.name)}</h2>
       <p>${escape(place.description || 'Compare travel options and build your itinerary.')}</p>
     </header>
-    <p><button id="plot">Plot the Journey</button></p>
+    <p><button id="plot">Plot the Journey
+      <svg aria-hidden="true" viewBox="0 0 88 32" fill="none">
+        <path d="M2 21 C22 21 32 29 54 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 6"/>
+        <path d="M58 13 86 3 76 30 69 20 86 3 65 17Z" fill="currentColor"/>
+        <path d="M66 19 67 26 70 22Z" fill="currentColor"/>
+      </svg>
+    </button></p>
     <div class="split">
       <article class="card"><h3>Flights</h3>
       ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Choose your departure airport and dates to compare fares.')}
