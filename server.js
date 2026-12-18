@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('node:path');
 const { destinations } = require('./destinations');
+const { defaultAirport, registerPrices } = require('./prices');
 const { findWeatherLocation, getWeather } = require('./weather');
 const { currencyDefaults, exchangeRate } = require('./currency');
 
@@ -141,6 +142,8 @@ app.get('/api/weather', async (req, res) => {
   }
 });
 
+registerPrices(app, destinationNamePattern);
+
 app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   const query = req.body?.destination;
   if (typeof query !== 'string' || !query.trim()) {
@@ -157,7 +160,8 @@ app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
 
   const key = normalize(name);
   const destination = destinations.find(place => place.aliases.some(alias => normalize(alias) === key));
-  res.json(destination ?? { name, country: '', activities: [], treasures: [] });
+  const place = destination ?? { name, country: '', activities: [], treasures: [] };
+  res.json({ ...place, airport: defaultAirport(place), quotesEnabled: Boolean(process.env.SERPAPI_KEY) });
 });
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
