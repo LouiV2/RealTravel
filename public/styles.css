@@ -70,7 +70,7 @@ textarea{min-height:95px;resize:vertical}
 .destination-banner{
   position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:center;
   min-height:clamp(245px,25vw,315px);padding:3rem 1.25rem;border-radius:22px;
-  background:#214d40;color:white;text-align:center;overflow-wrap:anywhere;
+  background:#214d40 url('/travel-backdrop.jpg') center/cover no-repeat;color:white;text-align:center;overflow-wrap:anywhere;
   text-shadow:0 2px 8px #081f1b88
 }
 .destination-banner::before{
