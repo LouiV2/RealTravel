@@ -374,3 +374,40 @@ test('Transport and Police & public safety stay separate on saved and new maps',
     assert.equal(serviceCategory(type), null);
   }
 });
+
+test('flight search sorts published fares and separates trip types, dates and airports', async t => {
+  const request = fetch;
+  const key = process.env.SERPAPI_KEY;
+  delete process.env.SERPAPI_KEY;
+  t.after(() => { if (key !== undefined) process.env.SERPAPI_KEY = key; });
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const url = base + '/api/flights?from=JFK&to=LAX&trip=';
+  const fare = { __typename: 'Fare', travelClass: 'ECONOMY', flightType: 'ONE_WAY',
+    currencyCode: 'USD', originAirportCode: 'JFK', destinationAirportCode: 'LAX',
+    departureDate: day(14), totalPrice: 205 };
+  let count = 0;
+  t.mock.method(global, 'fetch', async endpoint => {
+    count++;
+    if (endpoint.includes('aircanada')) throw Error('offline');
+    const rows = endpoint.includes('jetblue') ? [
+      { ...fare, totalPrice: 129 },
+      { ...fare, totalPrice: 20, destinationAirportCode: 'SFO' },
+      { ...fare, totalPrice: 30, currencyCode: 'CAD' },
+      { ...fare, totalPrice: 50, departureDate: day(-1) },
+      { ...fare, totalPrice: 75, redemption: true }
+    ] : endpoint.includes('alaskaair') ? [fare, fare, { ...fare, departureDate: day(15) }] :
+      [{ ...fare, totalPrice: 340, flightType: 'ROUND_TRIP', returnDate: day(21) }];
+    return new Response('<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({ rows }) + '</script>');
+  });
+  for (const query of ['oneway&back=' + day(20), 'round&depart=' + day(21) + '&back=' + day(20),
+    'invalid', 'round&depart=invalid', 'oneway&depart=' + day(-1), 'oneway&to=JFK']) {
+    assert.equal((await request(url + query)).status, 400);
+  }
+  assert.equal(count, 0);
+  const one = await (await request(url + 'oneway&depart=' + day(14))).json();
+  assert.deepEqual(one.offers.map(x => [x.airline, x.price]), [['JetBlue', 129], ['Alaska Airlines', 205]]);
+  assert.deepEqual(one.alternatives.map(x => x.depart), [day(15)]);
+  const round = await (await request(url + 'round')).json();
+  assert.deepEqual(round.offers.map(x => [x.price, x.back]), [[340, day(21)]]);
+  assert.match(await (await request(base + '/flights/')).text(), /id="flight-search"/);
+});

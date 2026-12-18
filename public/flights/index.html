@@ -1,0 +1,44 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flights | RealTravel</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/flights/flights.css">
+  <script defer src="/map/airport-data.js"></script>
+  <script defer src="/map/airports.js"></script>
+  <script defer src="/flights/flights.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">◈ RealTravel</a><nav aria-label="Main"><a href="/#discover">Explore</a><a href="/flights/" aria-current="page">Flights</a><a href="/#advisory">Advisories</a><a href="/map/">Map</a></nav></header>
+  <main class="section">
+    <form id="flight-search">
+      <h1>Find flights</h1>
+      <div class="trip">
+        <label><input type="radio" name="trip" value="oneway" checked> One way</label>
+        <label><input type="radio" name="trip" value="round"> Round trip</label>
+        <span>1 adult · Economy · USD</span>
+      </div>
+      <div class="fields">
+        <div><label>From<input id="from" autocomplete="off" list="origins" placeholder="City or airport" required maxlength="100"></label><small id="origin-name"></small></div>
+        <button type="button" id="swap" aria-label="Swap airports">⇄</button>
+        <div><label>To<input id="to" autocomplete="off" list="destinations" placeholder="City or airport" required maxlength="100"></label><small id="destination-name"></small></div>
+        <label>Depart<input id="depart" type="date"></label>
+        <label id="return-label">Return<input id="back" type="date"></label>
+        <button id="submit">Search flights</button>
+      </div>
+      <datalist id="origins"></datalist><datalist id="destinations"></datalist>
+      <p>Leave dates blank to compare flexible fares.</p>
+    </form>
+    <section aria-labelledby="route">
+      <div class="actions"><h2 id="route">Flight prices</h2><span id="basis"></span></div>
+      <p role="status" id="status"></p>
+      <div id="offers"></div>
+      <div id="alternatives"></div>
+      <div id="links"></div>
+      <p class="note">Published fares cover selected routes and dates. Availability and baggage fees can change. Confirm the total with the airline before booking.</p>
+    </section>
+  </main>
+</body>
+</html>

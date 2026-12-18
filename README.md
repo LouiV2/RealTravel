@@ -25,6 +25,10 @@ Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main
 
 ## Data and privacy
 
+The Flights page compares dated USD economy offers for one adult. It checks published route pages from American Airlines, JetBlue, Alaska Airlines and Air Canada. These pages cover selected airports and dates and can change format or become unavailable. Each server instance caches successful lookups for ten minutes. Other dates are listed separately, and bookings are completed with the provider.
+
+For broader exact-date searches, the server optionally uses Google Flights via SerpApi when `SERPAPI_KEY` is configured in the server environment. Dated searches on the public site can consume account credits. Configure provider usage limits before enabling this option.
+
 All six featured destinations include sample USD budgets and six additional flight and lodging examples in each category. These are illustrative budgets. Use the provider links for current prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
 
 My Trips uses browser storage for itineraries, reviews, and photos. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews can be included in the link. Photos remain on the device.

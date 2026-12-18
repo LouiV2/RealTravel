@@ -340,8 +340,8 @@ function showResult(place, scroll = true) {
     <p><button id="plot">Plot the Journey</button></p>
     <div class="split">
       <article class="card"><h3>Flights</h3>
-      ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Choose your departure airport and dates on Google Flights to see available fares.')}
-      ${external(googleSearchUrl('Flights to ' + fullName, 'travel/flights'), 'Compare prices on Google Flights')}</article>
+      ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Choose your departure airport and dates to compare fares.')}
+      <a class="button" href="/flights/?to=${encodeURIComponent(fullName)}">Compare flights</a></article>
       <article class="card"><h3>Hotels & stays</h3>
       ${priceExamples(place.stay, place.stayExamples, stayOptions, 'Per night in USD, per room or dorm bed.', 'Check current rates with your dates.')}
       ${external(googleSearchUrl('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
