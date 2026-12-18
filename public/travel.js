@@ -334,9 +334,11 @@ function showResult(place, scroll = true) {
   journey.hidden = true;
   journey.replaceChildren();
   results.innerHTML = `
-    <p class="eyebrow">${escape(place.country || 'DESTINATION')}</p>
-    <h2>${escape(place.name)}</h2>
-    <p>${escape(place.description || 'Compare travel options and build your itinerary.')}</p>
+    <header class="destination-banner">
+      <p class="eyebrow">${escape(place.country || 'DESTINATION')}</p>
+      <h2>${escape(place.name)}</h2>
+      <p>${escape(place.description || 'Compare travel options and build your itinerary.')}</p>
+    </header>
     <p><button id="plot">Plot the Journey</button></p>
     <div class="split">
       <article class="card"><h3>Flights</h3>
@@ -357,6 +359,7 @@ function showResult(place, scroll = true) {
         </blockquote>`).join('') : '<p>Been there? Share your experience to help other travelers.</p>'}
     </article>
     <p class="actions" style="margin-top:1rem"><button id="review-action" class="outline">Been here? Write a review</button></p>`;
+  showDestinationPhoto(results.querySelector('.destination-banner'), place);
   const advisory = $('#country-advisory');
   const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
   advisory.href = place.country ? `${base}/${place.country.toLowerCase().replaceAll(' ', '-')}.html` : `${base}.html`;
