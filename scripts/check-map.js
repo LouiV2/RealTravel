@@ -26,8 +26,8 @@ async function checkMap(browser, profile, city) {
   await page.fill('#city', city);
   await press('form button');
   await page.getByText('Ready offline.', { exact: true }).waitFor({ timeout: 40000 });
-  const snapshot = () => page.evaluate(() => {
-    const { label, time, places, center } = JSON.parse(localStorage.getItem('realtravel.nearby'));
+  const snapshot = () => page.evaluate(async () => {
+    const { label, time, places, center } = await mapLibrary.read(localStorage.getItem(activeMapKey));
     return { label, time, count: places.length, center };
   });
   const stored = await snapshot();
@@ -96,15 +96,45 @@ async function checkMap(browser, profile, city) {
   await press('#refresh');
   await page.waitForFunction(time => saved.time > time, stored.time, { timeout: 40000 });
   assert.equal((await snapshot()).label, stored.label);
-  await page.evaluate(() => { saved.time -= 86400001; localStorage.setItem(storageKey, JSON.stringify(saved)); });
+  await page.evaluate(async () => {
+    const area = await mapLibrary.read(localStorage.getItem(activeMapKey));
+    area.time -= 86400001;
+    await mapLibrary.save(area);
+  });
   await context.setOffline(true);
   await page.reload();
+  await page.waitForSelector('#saved-maps .active');
   assert((await snapshot()).time < stored.time);
   await context.setOffline(false);
   await page.waitForFunction(time => saved.time > time, stored.time, { timeout: 40000 });
   assert.equal((await snapshot()).label, stored.label);
   assert.deepEqual(errors, []);
   console.log('Failed refresh preserved map, manual refresh and daily refresh after reconnection passed');
+  await page.fill('#city', 'Tokyo');
+  await press('form button');
+  await page.waitForFunction(() => !busy && library.length === 2, null, { timeout: 40000 });
+  assert.match((await snapshot()).label, /Tokyo/);
+  await context.setOffline(true);
+  await page.reload();
+  await activate(page.locator('.open-map').filter({ hasText: stored.label }));
+  await page.waitForFunction(label => !busy && saved.label === label, stored.label);
+  await page.reload();
+  await page.waitForSelector('#saved-maps .active');
+  assert.equal((await snapshot()).label, stored.label);
+  page.once('dialog', dialog => dialog.accept());
+  await press('#saved-maps .active .remove-map');
+  await page.waitForFunction(() => !busy && library.length === 1);
+  assert.match((await snapshot()).label, /Tokyo/);
+  await page.evaluate(async () => {
+    const id = localStorage.getItem(activeMapKey);
+    localStorage.setItem('realtravel.nearby', JSON.stringify(await mapLibrary.read(id)));
+    await mapLibrary.remove(id);
+  });
+  await page.reload();
+  await page.waitForSelector('#saved-maps .active');
+  assert.match((await snapshot()).label, /Tokyo/);
+  assert.deepEqual(errors, []);
+  console.log('Offline switching, last open map, removal and legacy migration passed');
   await context.close();
 }
 

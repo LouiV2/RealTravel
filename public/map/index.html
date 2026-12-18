@@ -12,6 +12,7 @@
   <script defer src="/map/airports.js"></script>
   <script defer src="/map/walk.js"></script>
   <script defer src="/map/services.js"></script>
+  <script defer src="/map/library.js"></script>
   <script defer src="/map/map.js"></script>
 </head>
 <body>
@@ -19,7 +20,7 @@
   <main class="section">
     <p class="eyebrow">Around you · 1 km radius</p>
     <h1>Offline map</h1>
-    <p>Save one area on this device. A new search replaces it after download. Bookmark this page to reopen it offline.</p>
+    <p>Save multiple areas in this browser. Bookmark this page to open them offline.</p>
     <form>
       <input id="city" aria-label="City or airport" placeholder="City, country or airport" required maxlength="100">
       <button>Save map</button>
@@ -28,8 +29,13 @@
     <div id="airport-options" hidden></div>
     <p class="note">Allow location to see yourself on a saved map, even offline if your device can get a GPS fix. With no saved map, this downloads your area online. Downloads and daily online refreshes share the area center with RealTravel and map providers. Movement stays on your device.</p>
     <p id="position" role="status"></p>
-    <button id="save-here" hidden>Replace saved map with my area</button>
+    <button id="save-here" hidden>Save my area</button>
     <p role="status" id="message"></p>
+    <section id="library" aria-labelledby="library-title">
+      <h2 id="library-title">Saved maps</h2>
+      <p class="note" id="library-note">Loading saved maps…</p>
+      <ul id="saved-maps"></ul>
+    </section>
     <section id="area" hidden>
       <div class="actions"><h2 id="label"></h2><button class="outline" id="refresh">Refresh map</button></div>
       <p id="stamp"></p>

@@ -35,3 +35,12 @@ legend{font-weight:700;padding:0}
 #airport-options button,#nearby-airports button{margin:.2rem;max-width:100%;white-space:normal}
 .street-label{pointer-events:none}
 .street-label span{display:block;width:max-content;white-space:nowrap;font:600 12px system-ui;color:#35483f;text-shadow:-2px 0 white,2px 0 white,0 -2px white,0 2px white,0 0 4px white}
+#library{padding:1rem 0 1.4rem;border-top:1px solid var(--line)}
+#library-title{font-size:1.5rem}
+#saved-maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:.65rem;margin:0;padding:0;list-style:none;max-height:19rem;overflow:auto}
+#saved-maps li{display:flex;align-items:center;gap:.3rem;background:white;border:1px solid var(--line);border-radius:12px;padding:.4rem}
+#saved-maps li.active{border-color:var(--green);background:#edf5e9}
+#saved-maps button{color:var(--green);background:transparent;padding:.5rem;text-align:left}
+#saved-maps .open-map{display:block;flex:1;overflow-wrap:anywhere}
+#saved-maps .remove-map{color:#923824;font-size:.88rem}
+#saved-maps button:focus-visible{outline-offset:-3px}

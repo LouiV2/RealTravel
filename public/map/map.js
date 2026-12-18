@@ -1,6 +1,7 @@
 ﻿const el = id => document.getElementById(id);
 const message = text => { el('message').textContent = text; };
-const storageKey = 'realtravel.nearby';
+const activeMapKey = 'realtravel.activeMap';
+let library = [];
 const ready = navigator.serviceWorker?.register('/map/sw.js')
   .then(() => navigator.serviceWorker.ready).catch(() => false);
 let saved, map, markers, busy = false;
@@ -10,7 +11,6 @@ let watchId, current, dot, origin, accuracy;
 function updatePosition() {
   const inside = Boolean(current && saved && map.distance(saved.center, current) <= 1000);
   el('save-here').hidden = !current || !navigator.onLine || inside;
-  el('save-here').textContent = saved ? 'Replace saved map with my area' : 'Save my area';
   if (current) {
     el('position').textContent = inside
       ? 'Blue dot · Your location (accuracy about ' + accuracy + ' m). Distances use your location within the saved area.'
@@ -250,18 +250,21 @@ function airportOptions(container, airports) {
   container.hidden = !airports.length;
   if (!airports.length) return;
   const note = document.createElement('p');
-  note.textContent = 'Choose an airport. Saving a new area replaces your current map.';
+  note.textContent = 'Choose an airport to open or save.';
   container.append(note);
   for (const airport of airports) {
     const button = document.createElement('button');
     button.className = 'outline';
     const local = saved?.places.find(p => p.type === 'airport' && p.name.includes('(' + airport.code + ')'));
-    button.textContent = (local ? 'Show ' : 'Save ') + airport.name + ' · ' + airport.country;
+    const stored = library.some(item => item.id === airport.code);
+    button.textContent = (local || stored ? 'Show ' : 'Save ') + airport.name + ' · ' + airport.country;
     button.onclick = () => {
       if (local) {
         el('map').scrollIntoView({ block: 'nearest' });
         map.setView(local.position, 16, { animate: false });
         openPlace({ ...local, distance: Math.round(map.distance(origin, local.position)) });
+      } else if (stored) {
+        openSaved(airport.code);
       } else if (!navigator.onLine) {
         note.textContent = 'Connect to the internet to save this airport area.';
       } else {
@@ -336,6 +339,88 @@ function draw() {
   updatePosition();
 }
 
+function areaName(item) {
+  return item.label === 'Saved location' ? 'Location ' + item.center.map(n => n.toFixed(4)).join(', ') : item.label;
+}
+
+function renderLibrary() {
+  el('library-note').textContent = library.length
+    ? 'Choose a map to open it. Only the open map refreshes automatically when online.'
+    : 'Save a city, airport or your location above to keep it here.';
+  el('saved-maps').replaceChildren();
+  for (const item of library) {
+    const row = document.createElement('li');
+    const active = saved && mapLibrary.idFor(saved) === item.id;
+    const open = document.createElement('button');
+    open.className = 'open-map';
+    if (active) {
+      row.className = 'active';
+      open.setAttribute('aria-current', 'true');
+    }
+    const date = document.createElement('small');
+    date.textContent = (active ? 'Open · ' : '') + 'Saved ' + new Date(item.time).toLocaleDateString();
+    open.append(textNode(areaName(item)), date);
+    open.onclick = () => openSaved(item.id);
+    const remove = document.createElement('button');
+    remove.className = 'remove-map';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + areaName(item));
+    remove.onclick = async () => {
+      if (busy || !confirm('Remove ' + areaName(item) + ' from this browser?')) return;
+      busy = true;
+      try {
+        await mapLibrary.remove(item.id);
+        if (active) {
+          clearDirections();
+          map.remove();
+          saved = map = null;
+          el('area').hidden = true;
+          localStorage.removeItem(activeMapKey);
+          updatePosition();
+        }
+        library = library.filter(entry => entry.id !== item.id);
+        if (!saved && library.length) activate(await mapLibrary.read(library[0].id));
+        else renderLibrary();
+        airportOptions(el('airport-options'), []);
+        message('Map removed.');
+      } catch {
+        message('Could not update the saved map list. Reload this page to try again.');
+      } finally {
+        busy = false;
+      }
+    };
+    row.append(open, remove);
+    el('saved-maps').append(row);
+  }
+}
+
+function activate(area) {
+  if (!area) throw Error('Map unavailable');
+  saved = area;
+  localStorage.setItem(activeMapKey, mapLibrary.idFor(area));
+  airportOptions(el('airport-options'), []);
+  el('filter').value = '';
+  draw();
+  renderLibrary();
+}
+
+async function openSaved(id) {
+  if (busy) return message('Please wait for the current map to finish saving.');
+  busy = true;
+  try {
+    activate(await mapLibrary.read(id));
+    el('city').value = '';
+    message('Opened saved map.');
+    el('area').scrollIntoView({ block: 'start' });
+  } catch {
+    message('Could not open this map. Reload the page to update the list.');
+    return;
+  } finally {
+    busy = false;
+  }
+  checkAge();
+}
+
 async function download(params, label) {
   if (busy) return;
   busy = true;
@@ -350,11 +435,9 @@ async function download(params, label) {
       return message(data.nearby ? 'Showing passenger airports within 100 km of the city.' : 'Choose an airport above.');
     }
     const next = { ...data, label: data.label || label, time: Date.now() };
-    localStorage.setItem(storageKey, JSON.stringify(next));
-    saved = next;
-    airportOptions(el('airport-options'), []);
-    el('filter').value = '';
-    draw();
+    await mapLibrary.save(next);
+    library = (await mapLibrary.list()).sort((a, b) => b.time - a.time);
+    activate(next);
     const airport = params.city && findAirports(params.city)[0];
     if (airport) {
       const place = saved.places.find(p => p.type === 'airport' && p.name.includes('(' + airport.code + ')'));
@@ -428,13 +511,23 @@ window.addEventListener('online', updatePosition);
 window.addEventListener('offline', updatePosition);
 el('refresh').onclick = refresh;
 el('filter').oninput = showPlaces;
-try {
-  saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved) draw();
-} catch {
-  message('Unable to open saved data. Check browser storage and save again.');
+async function restoreMaps() {
+  busy = true;
+  try {
+    await mapLibrary.migrate();
+    library = (await mapLibrary.list()).sort((a, b) => b.time - a.time);
+    const id = localStorage.getItem(activeMapKey);
+    const latest = library.find(item => item.id === id) || library[0];
+    if (latest) activate(await mapLibrary.read(latest.id));
+    else renderLibrary();
+  } catch {
+    el('library-note').textContent = 'Unable to open saved maps. Check browser storage and reload.';
+  } finally {
+    busy = false;
+  }
+  checkAge();
 }
 window.addEventListener('online', checkAge);
 document.addEventListener('visibilitychange', checkAge);
 setInterval(checkAge, 3600000);
-checkAge();
+restoreMaps();
