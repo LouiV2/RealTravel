@@ -6,7 +6,8 @@ const future = days => new Date(Date.now() + days * 86400000).toISOString().slic
 const profiles = {
   desktop: { viewport: { width: 1366, height: 900 } },
   android: devices['Pixel 7'],
-  iphone: devices['iPhone 13']
+  iphone: devices['iPhone 13'],
+  smallPhone: devices['iPhone SE']
 };
 
 async function run(name, profile) {
@@ -28,8 +29,18 @@ async function run(name, profile) {
       try {
         await page.goto(root + path, { waitUntil: 'domcontentloaded' });
         await scenario(page, press);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        assert(overflow <= 1, 'Horizontal overflow by ' + overflow);
+        const checkWidth = async () => {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          assert(overflow <= 1, 'Horizontal overflow by ' + overflow + ' at ' + page.viewportSize().width);
+        };
+        await checkWidth();
+        if (profile.hasTouch) {
+          const { width, height } = profile.viewport;
+          await page.setViewportSize({ width: height, height: width });
+          await checkWidth();
+          await page.setViewportSize({ width, height });
+          await checkWidth();
+        }
         assert.deepEqual(errors, []);
         console.log(name, path, 'passed');
       } catch (error) {
@@ -38,6 +49,22 @@ async function run(name, profile) {
       } finally {
         await page.close();
       }
+    }
+
+    if (profile.hasTouch) {
+      await check('/map/', async (p, press) => {
+        // Simulate the browser returning PERMISSION_DENIED, without using device GPS.
+        await p.evaluate(() => {
+          navigator.geolocation.watchPosition = (_, fail) => {
+            setTimeout(() => fail({ code: 1 }), 0);
+            return 1;
+          };
+        });
+        await press('#locate');
+        await p.waitForFunction(() => document.querySelector('#position').textContent.includes('Allow location access'));
+        await p.fill('#city', 'Bangkok airport');
+        assert.equal(await p.inputValue('#city'), 'Bangkok airport');
+      });
     }
 
     await check('/', async (p, press) => {
