@@ -45,6 +45,7 @@ function airport(field) {
 
 function resetResults() {
   revision++;
+  el('price-sort').onchange = null;
   el('submit').disabled = false;
   el('route').textContent = 'Flight prices';
   el('basis').textContent = '';
@@ -82,7 +83,8 @@ function google(from, to, depart, back, airline = '') {
 }
 
 function render(container, rows, from, to) {
-  for (const row of rows) {
+  const direction = el('price-sort').value === 'desc' ? -1 : 1;
+  for (const row of [...rows].sort((a, b) => direction * (a.price - b.price))) {
     const card = document.createElement('article');
     card.className = 'fare';
     const company = document.createElement('strong');
@@ -129,15 +131,21 @@ async function search() {
       status.textContent = data.error;
       return;
     }
-    status.textContent = data.offers.length ? 'Lowest published fares first' :
+    status.textContent = data.offers.length ? 'Published fares' :
       (depart ? 'No published fares found for these dates.' : 'No published fares found for this route and trip type.');
-    render(el('offers'), data.offers, from, to);
-    if (data.alternatives.length) {
-      const heading = document.createElement('h3');
-      heading.textContent = 'Other dates · Lowest fares first';
-      el('alternatives').append(heading);
-      render(el('alternatives'), data.alternatives, from, to);
+    function showFares() {
+      el('offers').replaceChildren();
+      el('alternatives').replaceChildren();
+      render(el('offers'), data.offers, from, to);
+      if (data.alternatives.length) {
+        const heading = document.createElement('h3');
+        heading.textContent = 'Other dates';
+        el('alternatives').append(heading);
+        render(el('alternatives'), data.alternatives, from, to);
+      }
     }
+    el('price-sort').onchange = showFares;
+    showFares();
   } catch {
     if (current === revision) status.textContent = 'Could not load prices. Try the search links below.';
   } finally {

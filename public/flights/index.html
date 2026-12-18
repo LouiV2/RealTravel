@@ -32,7 +32,13 @@
       <p>Leave dates blank to compare flexible fares.</p>
     </form>
     <section aria-labelledby="route">
-      <div class="actions"><h2 id="route">Flight prices</h2><span id="basis"></span></div>
+      <div class="actions">
+        <h2 id="route">Flight prices</h2><span id="basis"></span>
+        <label>Sort by price <select id="price-sort">
+          <option value="asc">Lowest first</option>
+          <option value="desc">Highest first</option>
+        </select></label>
+      </div>
       <p role="status" id="status"></p>
       <div id="offers"></div>
       <div id="alternatives"></div>

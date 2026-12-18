@@ -30,7 +30,9 @@ function booking(query) {
 function render() {
   const category = el('type').value;
   const rows = data.offers.filter(row => !category || row.type === category);
-  el('status').textContent = rows.length + ' stays · Lowest nightly price first. ' + (data.dated
+  const direction = el('price-sort').value === 'desc' ? -1 : 1;
+  rows.sort((a, b) => direction * (a.price - b.price));
+  el('status').textContent = rows.length + ' stays · ' + (data.dated
     ? 'Google Hotels via SerpApi for your search.'
     : 'Momondo estimates. Prices are not confirmed for your dates or guest count.');
   const results = document.createDocumentFragment();
@@ -66,6 +68,7 @@ function render() {
 
 function reset() {
   request++;
+  el('price-sort').onchange = null;
   el('start').required = !!el('end').value;
   el('end').required = !!el('start').value;
   const checkIn = Date.parse(el('start').value);
@@ -114,6 +117,7 @@ async function search() {
     el('type').replaceChildren(new Option('All stays', ''), ...types.map(type => new Option(type, type)));
     el('type-label').hidden = types.length < 2;
     limit = 10;
+    el('price-sort').onchange = render;
     render();
   } catch {
     if (ticket === request) status.textContent = 'Could not load prices. Try the booking sites below.';
