@@ -4,7 +4,7 @@
     activities: [], treasures: []
   },
   {
-    name: 'Chiang Mai', country: 'Thailand', aliases: ['chiang mai', 'thailand', 'chiang mai, thailand'],
+    name: 'Chiang Mai', country: 'Thailand', aliases: ['chiang mai', 'chiang mai, thailand'],
     sampleReviews: [
       { rating: 5, text: 'I started the morning at Wat Chedi Luang and found a bowl of khao soi for lunch. Staying in the Old City made it easy to wander back to the hotel between stops.' },
       { rating: 5, text: 'Wat Pha Lat was my favorite part of the trip. I went early and spent longer listening to the water than I did taking pictures.' },
@@ -19,7 +19,7 @@
     treasures: [['Wat Pha Lat', 'A forest temple tucked into the foothills above town.'], ['Baan Kang Wat', 'An artists’ village with ceramics, studios, and little cafés.']]
   },
   {
-    name: 'Beijing', country: 'China', aliases: ['beijing', 'china', 'beijing, china'],
+    name: 'Beijing', country: 'China', aliases: ['beijing', 'beijing, china'],
     sampleReviews: [
       { rating: 5, text: 'I set aside most of the day for the Forbidden City and finished at Jingshan Park. Seeing the rooftops from above put the whole visit in perspective.' },
       { rating: 5, text: 'Mutianyu was the highlight for me. I took fewer photos once I realized I could just stop and watch the wall disappear over the hills.' },

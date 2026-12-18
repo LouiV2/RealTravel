@@ -16,7 +16,8 @@ button:hover,.button:hover,.outline:hover{filter:brightness(.86)}
 nav{display:flex;align-items:center;gap:1.35rem;flex-wrap:wrap}
 nav a{text-decoration:none;font-weight:600}
 .hero{margin:auto;width:min(1380px,calc(100% - 32px));border-radius:22px;min-height:470px;display:grid;place-items:center;text-align:center;color:white;background:linear-gradient(115deg,#0b2824d6,#102b2670),url("https://images.unsplash.com/photo-1528181304800-259b08848526?auto=format&fit=crop&w=1800&q=86") center 52%/cover,#245548;padding:3rem 1.25rem}
-.hero-content{width:min(100%,660px)}
+.hero-content{width:min(100%,660px);min-width:0}
+@media(max-width:430px){.hero h1{font-size:14vw}}
 .eyebrow{font-size:.875rem;letter-spacing:.13em;font-weight:800;margin:0 0 .6rem;color:#446552}
 .hero .eyebrow{color:var(--lime)}
 h1,h2,h3,p{margin-top:0}
@@ -188,7 +189,17 @@ dialog::backdrop{background:#102620ae}
 @media(max-width:700px){.grid,.split{grid-template-columns:1fr}.top,footer,.section{width:calc(100% - 32px)}.hero{min-height:390px}.destination{min-height:175px}.top{padding-block:.65rem}nav{gap:.65rem}}
 @media(max-width:430px){#search{flex-direction:column}#search input{min-height:44px}.street-view-search{grid-template-columns:1fr}.top{gap:.5rem}nav{font-size:.9rem}}
 
-.hero{position:relative;isolation:isolate;overflow:hidden;background:#245548}
+.hero{position:relative;isolation:isolate;background:#245548;z-index:1}
+.hero .hero-photo,.hero::after{border-radius:inherit}
+.hero .hero-content:focus-within{z-index:4}
+#search{position:relative}
+#destination-options{
+  position:absolute;top:calc(100% + .35rem);left:0;right:0;max-height:min(40vh,290px);
+  overflow:auto;list-style:none;text-align:left;margin:0;padding:.3rem;border-radius:12px;
+  background:white;color:var(--ink);box-shadow:0 8px 30px #102b2638;border:1px solid #d7e1db
+}
+#destination-options li{padding:.75rem;border-radius:8px;cursor:pointer;min-height:44px;overflow-wrap:anywhere}
+#destination-options li:hover,#destination-options [aria-selected="true"]{background:#eaf4cf}
 .hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s ease;z-index:0;pointer-events:none}
 .hero-photo.is-active{opacity:1}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#0b2824d6,#102b2670);z-index:1;pointer-events:none}

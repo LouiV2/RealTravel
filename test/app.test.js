@@ -465,3 +465,20 @@ test('Jamaica and common misspellings resolve to the same destination with a loc
   assert.equal(image.status, 200);
   assert.equal(image.headers.get('content-type'), 'image/jpeg');
 });
+
+test('destination suggestions support prefixes, accents and spelling corrections', async () => {
+  for (const [query, expected] of [['ban', 'Bangkok, Thailand'], ['sao pa', 'São Paulo, Brazil'],
+    ['Jamiaca', 'Jamaica'], ['Thialand', 'Thailand'], ['tokyo, j', 'Tokyo, Japan']]) {
+    const response = await fetch(base + '/api/destination-suggestions?q=' + encodeURIComponent(query));
+    const labels = await response.json();
+    assert.ok(labels.includes(expected), labels.join(', '));
+    assert.ok(labels.length <= 6);
+    assert.equal(new Set(labels).size, labels.length);
+  }
+  for (const query of ['', 'x'.repeat(81), '<script>']) {
+    assert.equal((await fetch(base + '/api/destination-suggestions?q=' + encodeURIComponent(query))).status, 400);
+  }
+  for (const destination of ['China', 'Thailand']) {
+    assert.equal((await (await search(JSON.stringify({ destination }))).json()).name, destination);
+  }
+});

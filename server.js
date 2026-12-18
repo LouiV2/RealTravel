@@ -143,6 +143,14 @@ app.get('/api/weather', async (req, res) => {
   }
 });
 
+app.get('/api/destination-suggestions', (req, res) => {
+  const { q } = req.query;
+  if (typeof q !== 'string' || q.length > 80 || !destinationNamePattern.test(q.trim())) {
+    return res.status(400).json({ error: 'Enter a city or country name up to 80 characters.' });
+  }
+  res.json(require('./suggestions')(q));
+});
+
 app.post('/api/destination', express.json({ limit: '1kb' }), (req, res) => {
   const query = req.body?.destination;
   if (typeof query !== 'string' || !query.trim()) {

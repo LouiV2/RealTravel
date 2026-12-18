@@ -11,6 +11,7 @@
   <script src="/currency-converter.js" defer></script>
   <script src="/destination-photos.js" defer></script>
   <script src="/travel.js" defer></script>
+  <script src="/suggestions.js" defer></script>
   <script src="/hero-carousel.js" defer></script>
   <script src="/hello.js" defer></script>
   <script src="/advisory-ticker.js" defer></script>
@@ -27,7 +28,9 @@
         <p>Find the price of getting there and the places worth going once you arrive.</p>
         <form id="search" novalidate>
           <label class="sr" for="destination">Destination</label>
-          <input id="destination" name="destination" placeholder="Try Chiang Mai, Beijing, or Krabi" autocomplete="off" required>
+          <input id="destination" name="destination" placeholder="Try Chiang Mai, Beijing, or Krabi" autocomplete="off" required
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="destination-options">
+          <ul id="destination-options" role="listbox" aria-label="Suggested destinations" hidden></ul>
           <button>Find my destination</button>
         </form>
         <p id="search-error" role="alert"></p>
