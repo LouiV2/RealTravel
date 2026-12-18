@@ -66,6 +66,7 @@ textarea{min-height:95px;resize:vertical}
 .advisory-ticker-list time{margin-top:.2rem;color:#fff;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase}
 .advisory-ticker-list a:hover strong,.advisory-ticker-list a:focus-visible strong{text-decoration:underline}
 .advisory p:last-child,.card p:last-child{margin-bottom:0}
+#plot{display:flex;width:min(100%,22rem);min-height:60px;margin:1.5rem auto;padding:.9rem 1.5rem;font-size:clamp(1.2rem,3vw,1.4rem);border-radius:12px}
 .price{font-size:1.55rem;font-weight:800;margin-bottom:.5rem}
 .price-note{color:var(--muted)}
 .price-examples{margin-bottom:1rem;border-block:1px solid var(--line)}
