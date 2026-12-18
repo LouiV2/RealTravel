@@ -44,7 +44,7 @@ textarea{min-height:95px;resize:vertical}
 .advisory-ticker{background:#e8efe1;border-block:1px solid var(--line);margin-bottom:2.25rem}
 .advisory-ticker-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;padding:1rem max(1rem,calc((100% - 1160px) / 2))}
 .advisory-ticker-header h3{margin-bottom:.25rem}
-.advisory-ticker-header a,.advisory-ticker time{font-size:.875rem;color:var(--muted)}
+.advisory-ticker-header a:not(.button),.advisory-ticker time{font-size:.875rem;color:var(--muted)}
 #advisory-ticker-status{padding:0 max(1rem,calc((100% - 1160px) / 2));margin-bottom:1rem}
 .advisory-ticker-list{display:flex;overflow-x:auto;list-style:none;margin:0;padding:.5rem max(1rem,calc((100% - 1160px) / 2)) 1rem;gap:.75rem}
 .advisory-ticker-list li{
