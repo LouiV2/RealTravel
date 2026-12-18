@@ -29,6 +29,8 @@ The Flights page compares dated USD economy offers for one adult. It checks publ
 
 For broader exact-date searches, the server optionally uses Google Flights via SerpApi when `SERPAPI_KEY` is configured in the server environment. Dated searches on the public site can consume account credits. Configure provider usage limits before enabling this option.
 
+Hotels & Stays lists USD nightly estimates from momondo's public city pages. With dates and a configured `SERPAPI_KEY`, it first checks Google Hotels through SerpApi for guest-specific offers. Estimates multiply the published rate by the number of nights and do not confirm availability or occupancy. The booking links pass the selected dates and number of adults to the provider.
+
 All six featured destinations include sample USD budgets and six additional flight and lodging examples in each category. These are illustrative budgets. Use the provider links for current prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
 
 My Trips uses browser storage for itineraries, reviews, and photos. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews can be included in the link. Photos remain on the device.

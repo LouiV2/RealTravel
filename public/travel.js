@@ -344,7 +344,7 @@ function showResult(place, scroll = true) {
       <a class="button" href="/flights/?to=${encodeURIComponent(fullName)}">Compare flights</a></article>
       <article class="card"><h3>Hotels & stays</h3>
       ${priceExamples(place.stay, place.stayExamples, stayOptions, 'Per night in USD, per room or dorm bed.', 'Check current rates with your dates.')}
-      ${external(googleSearchUrl('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
+      <a class="button" href="/stays/?destination=${encodeURIComponent(fullName)}">Compare stays</a></article>
     </div>
     <article class="card review-preview" aria-labelledby="review-preview-heading">
       <h3 id="review-preview-heading">Top-rated traveler reviews</h3>

@@ -1,0 +1,39 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotels &amp; Stays | RealTravel</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/stays/stays.css">
+  <script defer src="/stays/stays.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/">◈ RealTravel</a><nav aria-label="Main"><a href="/#discover">Explore</a><a href="/flights/">Flights</a><a href="/stays/" aria-current="page">Hotels &amp; Stays</a><a href="/#advisory">Advisories</a><a href="/map/">Map</a></nav></header>
+  <main class="section">
+    <form id="stay-search">
+      <h1>Hotels &amp; Stays</h1>
+      <div class="fields">
+        <label>Destination<input id="city" name="destination" placeholder="City, country" required maxlength="100"></label>
+        <label>Check in<input id="start" name="start" type="date"></label>
+        <label>Check out<input id="end" name="end" type="date"></label>
+        <label>Guests<select name="adults"><option value="1">1 adult</option><option value="2" selected>2 adults</option><option value="3">3 adults</option><option value="4">4 adults</option></select></label>
+        <button id="submit">Search stays</button>
+      </div>
+      <p>One room · Leave both dates blank to browse nightly rates.</p>
+    </form>
+    <section aria-labelledby="location">
+      <div class="actions">
+        <h2 id="location">Compare stays</h2>
+        <label id="type-label" hidden>Property type <select id="type"></select></label>
+      </div>
+      <p id="dates"></p>
+      <p id="status" role="status"></p>
+      <div id="links"></div>
+      <div id="results"></div>
+      <button id="more" class="outline" hidden>Show more stays</button>
+      <p class="note">Prices in USD. Hostel rates may be per bed. Confirm occupancy, taxes, fees and cancellation terms before booking.</p>
+    </section>
+  </main>
+</body>
+</html>

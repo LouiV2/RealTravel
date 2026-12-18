@@ -411,3 +411,47 @@ test('flight search sorts published fares and separates trip types, dates and ai
   assert.deepEqual(round.offers.map(x => [x.price, x.back]), [[340, day(21)]]);
   assert.match(await (await request(base + '/flights/')).text(), /id="flight-search"/);
 });
+
+test('stays validates dates and guests and sorts unique nightly estimates', async t => {
+  const request = fetch;
+  const key = process.env.SERPAPI_KEY;
+  delete process.env.SERPAPI_KEY;
+  t.after(() => { if (key !== undefined) process.env.SERPAPI_KEY = key; });
+  const day = n => new Date(Date.now() + 86400000 * n).toISOString().slice(0, 10);
+  const url = base + '/api/stays?destination=';
+  const dates = '&start=' + day(10) + '&end=' + day(13);
+  let calls = 0;
+  t.mock.method(global, 'fetch', async endpoint => {
+    calls++;
+    if (typeof endpoint !== 'string') {
+      assert.equal(endpoint.searchParams.get('check_in_date'), day(10));
+      assert.equal(endpoint.searchParams.get('adults'), '3');
+      return Response.json({ properties: [{ name: 'Dated stay', type: 'hotel',
+        rate_per_night: { extracted_lowest: 60 }, total_rate: { extracted_lowest: 180 } }] });
+    }
+    assert.equal(endpoint, 'https://www.momondo.com/hotels/paris');
+    const property = (localizedName, price, currency = 'USD') => ({ localizedName, price: { price, currency } });
+    const contentState = {
+      locationNames: { localizedLocationName: 'Paris', localizedCountryName: 'France' },
+      stayGroups: { popular: [property('A', 95), property('B', 80), property('C', 25, 'EUR')],
+        cheapest: [property('A', 70), property('D', 0)] }
+    };
+    return new Response('<script id="jsonData_R9DataStorage" type="application/json">' +
+      JSON.stringify({ serverData: { contentState } }) + '</script>');
+  });
+  for (const invalid of ['', 'x'.repeat(101), 'Paris&adults=0', 'Paris&adults=5', 'Paris&start=' + day(10),
+    'Paris&start=' + day(11) + '&end=' + day(10), 'Paris&destination=Tokyo', 'Paris&start=bad&end=bad']) {
+    assert.equal((await request(url + invalid)).status, 400);
+  }
+  assert.equal(calls, 0);
+  const result = await (await request(url + 'Paris,France' + dates)).json();
+  assert.deepEqual(result.offers.map(p => p.price), [70, 80]);
+  assert.equal(result.nights, 3);
+  assert.equal(result.dated, false);
+  process.env.SERPAPI_KEY = require('node:crypto').randomUUID();
+  const dated = await (await request(url + 'Paris&adults=3' + dates)).json();
+  assert.equal(dated.dated, true);
+  assert.equal(dated.offers[0].total, 180);
+  assert.ok(!JSON.stringify(dated).includes(process.env.SERPAPI_KEY));
+  assert.match(await (await request(base + '/stays/')).text(), /id="stay-search"/);
+});
