@@ -1,5 +1,9 @@
 ﻿const destinations = [
   {
+    name: 'Jamaica', country: '', aliases: ['jamaica', 'jamiaca', 'jamacia'],
+    activities: [], treasures: []
+  },
+  {
     name: 'Chiang Mai', country: 'Thailand', aliases: ['chiang mai', 'thailand', 'chiang mai, thailand'],
     sampleReviews: [
       { rating: 5, text: 'I started the morning at Wat Chedi Luang and found a bowl of khao soi for lunch. Staying in the Old City made it easy to wander back to the hotel between stops.' },

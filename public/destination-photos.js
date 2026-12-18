@@ -42,6 +42,18 @@ function showDestinationPhoto(banner, place) {
       if (!banner.isConnected || await displayPhoto(banner, result.imageinfo[0])) break;
     }
   };
+  if (place.name === 'Jamaica') {
+    return displayPhoto(banner, {
+      thumburl: '/jamaica.jpg',
+      descriptionurl: 'https://commons.wikimedia.org/wiki/File:Jamaica_banner.jpg',
+      extmetadata: {
+        Artist: { value: 'Konstantin Papushin' },
+        LicenseShortName: { value: 'CC BY-SA 2.0' }
+      }
+    }).then(loaded => {
+      if (!loaded && banner.isConnected) return lookup().catch(() => {});
+    });
+  }
   const url = featured?.style.getPropertyValue('--photo').match(/https:\/\/images\.unsplash\.com\/[^'")]+/)?.[0];
   if (!url && !place.image) return lookup().catch(() => {});
   const image = new Image();
@@ -76,7 +88,7 @@ async function addDestinationPhotos(items, width = 640) {
   const banners = new Map();
   for (const page of articles.pages) {
     const content = page.revisions?.[0]?.slots?.main?.content ?? '';
-    const file = content.match(/\{\{pagebanner\s*\|\s*(?:File:)?([^|{}\n]+\.(?:jpe?g|webp|png))\s*[|}]/i)?.[1];
+    const file = content.match(/\{\{page[ _]?banner\s*\|\s*(?:File:)?([^|{}\n]+\.(?:jpe?g|webp|png))\s*[|}]/i)?.[1];
     if (file && !/default/i.test(file)) banners.set(page.title, `File:${file.replaceAll('_', ' ')}`);
   }
   for (const { from, to } of [...(articles.normalized ?? []), ...(articles.redirects ?? [])].reverse()) {
@@ -92,12 +104,15 @@ async function attachPhotos(items, banners, width) {
     iiprop: 'url|extmetadata', iiurlwidth: String(width), iiextmetadatafilter: 'Artist|LicenseShortName'
   });
   const files = new Map(commons.pages.map(page => [page.title, page.imageinfo?.[0]]));
+  for (const { from, to } of commons.normalized ?? []) {
+    if (files.has(to)) files.set(from, files.get(to));
+  }
   await Promise.all(items.map(item => displayPhoto(item, files.get(banners.get(item.dataset.destination)))));
 }
 
 async function displayPhoto(item, info) {
   if (!item.isConnected) return false;
-  if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(info?.thumburl ?? '') ||
+  if ((info?.thumburl !== '/jamaica.jpg' && !/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(info?.thumburl ?? '')) ||
       !info.descriptionurl?.startsWith('https://commons.wikimedia.org/')) return false;
   const author = document.createElement('template');
   author.innerHTML = info.extmetadata?.Artist?.value ?? '';

@@ -455,3 +455,13 @@ test('stays validates dates and guests and sorts unique nightly estimates', asyn
   assert.ok(!JSON.stringify(dated).includes(process.env.SERPAPI_KEY));
   assert.match(await (await request(base + '/stays/')).text(), /id="stay-search"/);
 });
+
+test('Jamaica and common misspellings resolve to the same destination with a local photo', async () => {
+  for (const destination of ['Jamaica', 'jamiaca', 'Jamacia']) {
+    const response = await search(JSON.stringify({ destination }));
+    assert.equal((await response.json()).name, 'Jamaica');
+  }
+  const image = await fetch(base + '/jamaica.jpg');
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/jpeg');
+});
