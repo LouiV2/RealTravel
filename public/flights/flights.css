@@ -1,18 +1,4 @@
 main.section{padding:1rem 0 4rem}
-#flight-search{
-  position:relative;isolation:isolate;background:#172d39;color:#fff;border-radius:22px;
-  padding:clamp(1rem,3vw,2.25rem);margin-bottom:2rem
-}
-#flight-search .hero-photo{z-index:-2;border-radius:inherit}
-#flight-search::before{
-  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
-  background:linear-gradient(110deg,#081a24c9,transparent 95%),linear-gradient(#081a2426,#081a2466 40%,#081a24db)
-}
-#flight-search .hero-photo-meta{position:static;margin-top:2rem;flex-wrap:wrap}
-#flight-search .hero-photo-info{max-width:100%;gap:.35rem .7rem}
-#flight-search #hero-photo-location{flex-basis:100%;font-weight:700;font-size:.95rem}
-#flight-search .hero-photo-toggle{background:#091e2bbd;border:1px solid #ffffff94}
-@media(prefers-reduced-motion:reduce){#flight-search .hero-photo{transition:none}}
 h1{font-size:clamp(2.6rem,5vw,4rem)}
 h2{font-size:clamp(1.5rem,3vw,2.2rem);margin:0}
 .trip,.fields,.trip label,#links{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
