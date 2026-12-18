@@ -1,12 +1,13 @@
 ﻿main.section{max-width:900px;padding-top:1rem}
-.lookup{border-radius:22px;padding:clamp(1.2rem,4vw,3rem);background:linear-gradient(105deg,#092b27fa,#0c302ac9),url('/travel-backdrop.jpg') center/cover;color:white}
-.lookup .eyebrow{color:var(--lime)}
+#advisory-search .hero-photo-info{flex:1 1 18rem}
+#advisory-search::before{background:linear-gradient(105deg,#092b27ed,#0c302a80)}
+#advisory-search .eyebrow{color:var(--lime)}
 h1{font-size:clamp(2.1rem,6vw,4rem)}
 form{margin-top:2rem}
 label{display:block;font-weight:700;margin-bottom:.5rem}
 .controls,.resources{display:flex;gap:.75rem;flex-wrap:wrap}
 input{flex:1;min-width:0;min-height:48px}
-button{background:var(--lime);color:var(--ink)}
+.controls button{background:var(--lime);color:var(--ink)}
 #status:not(:empty),article,aside{margin-top:1.5rem}
 #status:empty{display:none}
 article{overflow-wrap:anywhere}

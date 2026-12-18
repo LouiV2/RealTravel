@@ -214,18 +214,18 @@ dialog::backdrop{background:#102620ae}
 @media(max-width:700px){.hero-photo-meta{align-items:flex-end}.hero-photo-info{max-width:72%}}
 @media(prefers-reduced-motion:reduce){.hero-photo{transition:none}}
 
-:is(#flight-search,#stay-search){
+:is(#flight-search,#stay-search,#advisory-search){
   position:relative;isolation:isolate;background:#172d39;color:#fff;border-radius:22px;
   padding:clamp(1rem,3vw,2.25rem);margin-bottom:2rem
 }
-:is(#flight-search,#stay-search) .hero-photo{z-index:-2;border-radius:inherit}
-:is(#flight-search,#stay-search)::before{
+:is(#flight-search,#stay-search,#advisory-search) .hero-photo{z-index:-2;border-radius:inherit}
+:is(#flight-search,#stay-search,#advisory-search)::before{
   content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
   background:linear-gradient(110deg,#081a24c9,transparent 95%),linear-gradient(#081a2426,#081a2466 40%,#081a24db)
 }
-:is(#flight-search,#stay-search) .hero-photo-meta{position:static;margin-top:2rem;flex-wrap:wrap}
-:is(#flight-search,#stay-search) .hero-photo-info{max-width:100%;gap:.35rem .7rem}
-:is(#flight-search,#stay-search) #hero-photo-location{flex-basis:100%;font-weight:700;font-size:.95rem}
-:is(#flight-search,#stay-search) .hero-photo-toggle{background:#091e2bbd;border:1px solid #ffffff94}
-@media(prefers-reduced-motion:reduce){:is(#flight-search,#stay-search) .hero-photo{transition:none}}
+:is(#flight-search,#stay-search,#advisory-search) .hero-photo-meta{position:static;margin-top:2rem;flex-wrap:wrap}
+:is(#flight-search,#stay-search,#advisory-search) .hero-photo-info{max-width:100%;gap:.35rem .7rem}
+:is(#flight-search,#stay-search,#advisory-search) #hero-photo-location{flex-basis:100%;font-weight:700;font-size:.95rem}
+:is(#flight-search,#stay-search,#advisory-search) .hero-photo-toggle{background:#091e2bbd;border:1px solid #ffffff94}
+@media(prefers-reduced-motion:reduce){:is(#flight-search,#stay-search,#advisory-search) .hero-photo{transition:none}}
 .hero-photo-meta a{color:inherit}
