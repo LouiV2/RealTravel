@@ -34,6 +34,7 @@ h3{font-size:1.4rem;margin-bottom:.55rem}
 input,select,textarea{padding:.6rem .75rem;border:1px solid #a5b4aa;border-radius:7px;color:var(--ink);background:#fff;max-width:100%}
 textarea{min-height:95px;resize:vertical}
 .section{padding:2.25rem 0}
+#discover > .eyebrow,#discover > h2{text-align:center}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
 .destination{background:linear-gradient(transparent,#091d17dc),var(--photo) center/cover,#376150;color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:end;text-align:left;min-height:215px;padding:1.25rem;border-radius:14px}
 .destination strong{font:700 2rem "Playfair Display",Georgia,serif}
