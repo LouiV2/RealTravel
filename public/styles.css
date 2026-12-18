@@ -180,20 +180,3 @@ dialog::backdrop{background:#102620ae}
 .hero-photo-toggle{min-height:36px;padding:.35rem .7rem;border-color:#ffffffa8;background:#102b26c9;color:white;font-size:.8rem}
 @media(max-width:700px){.hero-photo-meta{align-items:flex-end}.hero-photo-info{max-width:72%}}
 @media(prefers-reduced-motion:reduce){.hero-photo{transition:none}}
-.comparison{border-top:1px solid var(--line);padding-top:1rem}
-.comparison h4{font-size:1.18rem;margin:0 0 .45rem}
-.comparison form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:.8rem 0}
-.comparison label{font-size:.9rem;font-weight:600;min-width:0}
-.comparison input{display:block;margin-top:.25rem;width:100%;min-width:0;min-height:44px;font-size:1rem}
-.comparison input[maxlength="3"]{text-transform:uppercase}
-.comparison button{grid-column:1/-1}
-.comparison .price-note,.comparison small{font-size:.9rem;color:var(--muted)}
-.comparison dl:empty{display:none}
-.comparison dl div{display:flex;justify-content:space-between;gap:.4rem;border-bottom:1px solid var(--line);padding:.7rem 0;overflow-wrap:anywhere}
-.comparison dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.comparison dl div:first-child{color:var(--green);background:#eff5e7;padding-inline:.4rem}
-.provider-links{display:flex;gap:.2rem 1rem;flex-wrap:wrap;margin:.6rem 0}
-.provider-links a{font-weight:600;color:var(--green);padding:.5rem 0}
-.comparison summary{cursor:pointer;font-weight:600}
-#results .card{min-width:0}
-@media(max-width:440px),(min-width:701px) and (max-width:950px){.comparison form{grid-template-columns:minmax(0,1fr)}}

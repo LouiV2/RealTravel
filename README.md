@@ -25,9 +25,7 @@ Import `LouiV2/RealTravel` in Vercel with the Express framework preset and `main
 
 ## Data and privacy
 
-Featured destinations include illustrative USD budgets. The flight and stay cards also link to providers and let visitors compare prices they enter during a search. These entries stay on the page and clear when the search changes.
-
-For automatic comparisons, set the server environment variable `SERPAPI_KEY` in Vercel and redeploy. Each comparison sends the dates and airport codes or destination to SerpApi for Google Flights or Google Hotels results. Results show round-trip economy prices by airline combination or nightly prices by property for one adult. The public search endpoints can consume provider credits. Configure usage limits for your plan before enabling them. Successful searches are cached for ten minutes per server instance. Verify taxes, fees, availability and final prices on the booking site.
+All six featured destinations include sample USD budgets and six additional flight and lodging examples in each category. These are illustrative budgets. Use the provider links for current prices, and follow the official travel and disaster alert links for current advisories. Other destinations support maps, provider links, and custom planning.
 
 My Trips uses browser storage for itineraries, reviews, and photos. An itinerary link shares a copy of its stop list with anyone who receives the link. Written reviews can be included in the link. Photos remain on the device.
 

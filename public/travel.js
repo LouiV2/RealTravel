@@ -341,10 +341,10 @@ function showResult(place, scroll = true) {
     <div class="split">
       <article class="card"><h3>Flights</h3>
       ${priceExamples(place.flight, place.flightExamples, flightOptions, 'Round trip per person from New York, in USD.', 'Choose your departure airport and dates on Google Flights to see available fares.')}
-      <div id="flight-comparison"></div></article>
+      ${external(googleSearchUrl('Flights to ' + fullName, 'travel/flights'), 'Compare prices on Google Flights')}</article>
       <article class="card"><h3>Hotels & stays</h3>
       ${priceExamples(place.stay, place.stayExamples, stayOptions, 'Per night in USD, per room or dorm bed.', 'Check current rates with your dates.')}
-      <div id="stay-comparison"></div></article>
+      ${external(googleSearchUrl('Hotels near ' + fullName, 'travel/hotels'), 'Compare stay prices')}</article>
     </div>
     <article class="card review-preview" aria-labelledby="review-preview-heading">
       <h3 id="review-preview-heading">Top-rated traveler reviews</h3>
@@ -357,8 +357,6 @@ function showResult(place, scroll = true) {
         </blockquote>`).join('') : '<p>Been there? Share your experience to help other travelers.</p>'}
     </article>
     <p class="actions" style="margin-top:1rem"><button id="review-action" class="outline">Been here? Write a review</button></p>`;
-  mountPrices($('#flight-comparison'), place, fullName, true);
-  mountPrices($('#stay-comparison'), place, fullName, false);
   const advisory = $('#country-advisory');
   const base = 'https://travel.state.gov/en/international-travel/travel-advisories';
   advisory.href = place.country ? `${base}/${place.country.toLowerCase().replaceAll(' ', '-')}.html` : `${base}.html`;
