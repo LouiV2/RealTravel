@@ -230,6 +230,22 @@ dialog::backdrop{background:#102620ae}
 .hero-photo-info [role=status]{color:#fff3bb}
 .hero-photo-toggle{min-height:36px;padding:.35rem .7rem;border-color:#ffffffa8;background:#102b26c9;color:white;font-size:.8rem}
 @media(max-width:700px){.hero-photo-meta{align-items:flex-end}.hero-photo-info{max-width:72%}}
+@media(max-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;padding:2.25rem 0 0;row-gap:1.5rem}
+  .hero .hero-content{width:min(660px,calc(100% - 2rem))}
+  .hero .hero-photo-meta{
+    position:relative;inset:auto;width:100%;padding:.85rem 1rem;gap:1rem;
+    align-items:center;background:#081f1bcc;border-radius:0 0 22px 22px
+  }
+  .hero .hero-photo-info{min-width:0;max-width:none;gap:.35rem .75rem;text-align:left;overflow-wrap:anywhere}
+  .hero #hero-photo-location{flex-basis:100%;font-weight:700;font-size:.9rem}
+  .hero .hero-photo-toggle{min-height:44px;white-space:nowrap}
+}
+@media(max-width:540px){
+  .hero .hero-photo-meta{flex-direction:column;gap:.75rem}
+  .hero .hero-photo-info{justify-content:center;text-align:center}
+  .hero #hero-photo-author-wrap{flex-basis:100%}
+}
 @media(prefers-reduced-motion:reduce){.hero-photo{transition:none}}
 
 :is(#flight-search,#stay-search,#advisory-search){
