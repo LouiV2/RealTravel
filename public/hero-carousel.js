@@ -179,6 +179,14 @@
   }
 
   async function start() {
+    const gallery = document.querySelector('#hero-slides');
+    if (gallery) {
+      slides = JSON.parse(gallery.textContent);
+      toggle.hidden = slides.length < 2;
+      updateToggle();
+      await showSlide(0);
+      return;
+    }
     const locations = regions.map(choose);
     const results = await Promise.allSettled(locations.map(findPhoto));
     slides = randomize(results
