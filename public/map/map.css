@@ -6,14 +6,14 @@ form{display:flex;flex-wrap:wrap;gap:.6rem}
 .note,#stamp,#count{font-size:.9rem;color:var(--muted);margin:.8rem 0}
 #message{font-weight:600}
 #message.offline-ready{
-  display:flex;align-items:center;gap:.65rem;width:fit-content;max-width:100%;
-  margin:1.25rem 0;padding:.7rem 1.15rem;border:2px solid #277447;border-radius:12px;
+  display:flex;align-items:center;gap:.4rem;width:fit-content;max-width:100%;
+  margin:1.25rem 0 1.25rem auto;padding:.5rem .65rem;border:2px solid #277447;border-radius:12px;
   background:linear-gradient(#e2ffc6,#baf29d);color:#12492c;
   box-shadow:inset 0 2px #ffffffb3,0 4px #21613c;
-  font-size:clamp(1.25rem,3vw,1.55rem);font-weight:800;line-height:1.25
+  font-size:1.25rem;font-weight:800;line-height:1.25
 }
 #message.offline-ready::before{
-  content:"";flex:none;width:1.25em;height:1.25em;border-radius:50%;
+  content:"";flex:none;width:1.1em;height:1.1em;border-radius:50%;
   background:#17633a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat
 }
 .layout{display:grid;grid-template-columns:2fr 1fr;gap:1rem}
