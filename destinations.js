@@ -30,7 +30,7 @@
     flight: 930, stay: 60,
     flightExamples: [790, 880, 980, 1170, 1480, 1890],
     stayExamples: [20, 38, 60, 85, 125, 230],
-    activities: [['Attractions', 'Forbidden City'], ['Parks', 'Jingshan Park'], ['Food', 'Siji Minfu Roast Duck'], ['Activities', 'Mutianyu Great Wall walk']],
+    activities: [['Attractions', 'Forbidden City', 'https://intl.dpm.org.cn/'], ['Parks', 'Jingshan Park'], ['Food', 'Siji Minfu Roast Duck'], ['Activities', 'Mutianyu Great Wall walk', 'https://en.mutianyugreatwall.com/']],
     treasures: [['Wudaoying Hutong', 'A narrow lane near the Lama Temple with cafés and independent shops.']]
   },
   {

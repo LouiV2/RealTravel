@@ -129,6 +129,7 @@ textarea{min-height:95px;resize:vertical}
 .activity-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,52%);align-items:start;gap:.65rem}
 .activity-row-details{display:grid;gap:.2rem;overflow-wrap:anywhere}
 .activity-row-details > a{font-weight:700}
+.activity-website{justify-self:start;padding-block:.4rem;color:var(--green);text-underline-offset:.2em}
 .activity-row-details span,.activity-row-details small{color:var(--muted)}
 .activity-row-actions{display:flex;justify-content:flex-end;align-items:flex-start;flex-wrap:wrap;gap:.35rem}
 .activity-row-actions button{min-width:0;max-width:100%;padding-inline:.55rem;text-align:center}

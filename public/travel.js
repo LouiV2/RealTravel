@@ -539,10 +539,23 @@ async function searchGoogleActivities(query) {
   const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
   const { places } = await withTimeout(Place.searchByText({
     textQuery: query,
-    fields: ['id', 'displayName', 'formattedAddress'],
+    fields: ['id', 'displayName', 'formattedAddress', 'websiteURI'],
     maxResultCount: 8
   }), 10000, 'Google Places search timed out.');
   return places.filter(place => place.displayName);
+}
+
+function activityWebsite(name, website) {
+  if (!website) return '';
+  let url;
+  try {
+    url = new URL(website);
+  } catch {
+    return '';
+  }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return '';
+  return `<a class="activity-website" href="${escape(url.href)}" target="_blank" rel="noopener noreferrer"
+    aria-label="Website for ${escape(name)} (opens in a new tab)">Website ↗</a>`;
 }
 
 function googlePlaceCredits(attributions = []) {
@@ -995,9 +1008,9 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
     const list = place.activities.filter(([type, name]) => keyword
       ? `${name} ${type}`.toLocaleLowerCase().includes(keyword)
       : category === 'All' || type === category);
-    curatedActivities.innerHTML = list.map(([type, name], index) => `
+    curatedActivities.innerHTML = list.map(([type, name, website], index) => `
       <div class="activity-row">
-        <div class="activity-row-details"><strong>${escape(name)}</strong><span>${escape(type)}</span></div>
+        <div class="activity-row-details"><strong>${escape(name)}</strong><span>${escape(type)}</span>${activityWebsite(name, website)}</div>
         <div class="activity-row-actions">${mapZoomButton(name)}
           <button type="button" class="outline" data-add="${index}" ${record.plans.includes(name) ? 'disabled' : ''}>${record.plans.includes(name) ? 'Saved' : 'Add stop'}</button>
         </div>
@@ -1017,9 +1030,17 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
         googleActivities.innerHTML = '<p role="status">No places found. Try another search or category, or use the links below.</p>';
         return;
       }
+      list.forEach(([, name, website], index) => {
+        if (website) return;
+        const matches = places.filter(place => place.displayName.toLowerCase() === name.toLowerCase());
+        if (matches.length === 1) {
+          curatedActivities.children[index].querySelector('.activity-row-details')
+            .insertAdjacentHTML('beforeend', activityWebsite(name, matches[0].websiteURI));
+        }
+      });
       googleActivities.innerHTML = `<div class="google-activity-results">
         <p class="google-activity-attribution" translate="no">Google Maps</p>
-        <ul>${places.map(({ id, displayName, formattedAddress, attributions }) => {
+        <ul>${places.map(({ id, displayName, formattedAddress, websiteURI, attributions }) => {
           const mapQuery = `${displayName}, ${formattedAddress || fullName}`;
           const url = id ? googlePlaceMap(id, mapQuery) : maps(mapQuery);
           const plan = `google-place:${id}`;
@@ -1029,6 +1050,7 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
             <div class="activity-row-details">
               <a href="${escape(url)}" target="_blank" rel="noopener">${escape(displayName)}</a>
               ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
+              ${activityWebsite(displayName, websiteURI)}
               ${credits ? `<small>${credits}</small>` : ''}
             </div>
             <div class="activity-row-actions">
