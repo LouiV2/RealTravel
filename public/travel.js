@@ -872,6 +872,7 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
     </div>
     <p id="save-journey-status" role="status"></p>
     <div class="split journey-layout">
+      <div class="stack journey-details">
         <article class="card journey-map"><h3>Get your bearings</h3>
           <iframe id="journey-map-frame" title="Google Maps view of ${escape(place.name)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${escape(journeyMapUrl(fullName))}"></iframe>
           <div class="trip-actions">
@@ -879,6 +880,9 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
             <button class="outline" id="itinerary-map-reset" type="button" hidden>Show destination overview</button>
           </div>
           <p id="itinerary-map-status" role="status"></p>
+        </article>
+        <article class="card stack"><h3>Google Street View</h3>
+          <div id="street-view"><p role="status">Loading Street View…</p></div>
         </article>
         <article id="journey-weather" class="card">
           <div class="actions weather-heading">
@@ -890,6 +894,25 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
             </select>
           </div>
           <div id="journey-weather-content"></div>
+        </article>
+        <article class="card">
+          <h3>Destination travel advisory</h3>
+          <div id="journey-advisory"><p role="status">Loading travel advisory…</p></div>
+        </article>
+      </div>
+      <div class="stack journey-tools">
+        <article class="card" id="things-to-do"><h3>Things to do</h3>
+          <label for="category">Category</label>
+          <select id="category">${Object.keys(activitySearchTerms).map(category => `<option>${category}</option>`).join('')}</select>
+          <form id="activity-search" class="activity-search" role="search" aria-label="Search things to do">
+            <label for="activity-query">Search in ${escape(place.name)}</label>
+            <input id="activity-query" type="search" maxlength="100" placeholder="e.g. museums, cafés, or walking tours">
+            <button type="submit">Search</button>
+            <button id="clear-activity-search" class="outline" type="button" hidden>Clear search</button>
+          </form>
+          <div id="activities" class="stack"></div>
+          <div id="google-activities"></div>
+          <div id="activity-search-links" class="actions"></div>
         </article>
         <div class="stack journey-plan">
         <article id="my-itinerary" class="card stack"><h3>My itinerary</h3>
@@ -927,27 +950,6 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
           <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>
         </article>
         </div>
-      <div class="stack journey-details">
-        <article class="card stack"><h3>Google Street View</h3>
-          <div id="street-view"><p role="status">Loading Street View…</p></div>
-        </article>
-        <article class="card" id="things-to-do"><h3>Things to do</h3>
-          <label for="category">Category</label>
-          <select id="category">${Object.keys(activitySearchTerms).map(category => `<option>${category}</option>`).join('')}</select>
-          <form id="activity-search" class="activity-search" role="search" aria-label="Search things to do">
-            <label for="activity-query">Search in ${escape(place.name)}</label>
-            <input id="activity-query" type="search" maxlength="100" placeholder="e.g. museums, cafés, or walking tours">
-            <button type="submit">Search</button>
-            <button id="clear-activity-search" class="outline" type="button" hidden>Clear search</button>
-          </form>
-          <div id="activities" class="stack"></div>
-          <div id="google-activities"></div>
-          <div id="activity-search-links" class="actions"></div>
-        </article>
-        <article class="card">
-          <h3>Destination travel advisory</h3>
-          <div id="journey-advisory"><p role="status">Loading travel advisory…</p></div>
-        </article>
       </div>
     </div>`;
   setupJourneyWeather(place);
