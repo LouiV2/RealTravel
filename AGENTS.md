@@ -1,4 +1,6 @@
-﻿# Rules
+﻿[GitHub repository](https://github.com/LouiV2/RealTravel) | [Deployed application](https://real-travel-chi.vercel.app/)
+
+# Rules
 
 - The server entry point is server.js in the repository root.
 - Static files (HTML, CSS, JavaScript, images) are in the public folder.

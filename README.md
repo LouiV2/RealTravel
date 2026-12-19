@@ -1,17 +1,31 @@
 # RealTravel
 
+[GitHub repository](https://github.com/LouiV2/RealTravel) | [Deployed application](https://real-travel-chi.vercel.app/)
+
 RealTravel is a destination field guide and itinerary planner built with HTML, CSS, JavaScript, and Express.
+
+Search destinations, build and share itineraries, compare flights and stays, check travel guidance, convert currencies and save maps for offline use.
+
+## Group members
+
+- Louis Valderrama
 
 ## Run locally
 
-Use Node.js 22, then run:
+Install Node.js 22 and Git. From a terminal, run:
 
 ```sh
+git clone https://github.com/LouiV2/RealTravel.git
+cd RealTravel
 npm ci
 npm start
 ```
 
 Open http://localhost:3000. Run `npm test` for the HTTP integration tests.
+
+## Test the application
+
+See [TESTING.md](TESTING.md) for the deployed test cases, results and limitations. With Chrome installed, run `npx playwright-core install webkit` once, then `npm run test:app` for desktop and phone browser checks. The command uses the deployed site by default. Set `APP_TEST_URL` to override it. Live tests depend on third-party services and can consume API credits.
 
 ## Check the saved map
 
