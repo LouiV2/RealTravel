@@ -539,10 +539,20 @@ async function searchGoogleActivities(query) {
   const { Place } = await loadGoogleMapsPlacesLibrary(apiKey);
   const { places } = await withTimeout(Place.searchByText({
     textQuery: query,
-    fields: ['id', 'displayName', 'formattedAddress', 'websiteURI'],
+    fields: ['id', 'displayName', 'formattedAddress', 'websiteURI', 'internationalPhoneNumber', 'nationalPhoneNumber'],
     maxResultCount: 8
   }), 10000, 'Google Places search timed out.');
   return places.filter(place => place.displayName);
+}
+
+function activityPhone(name, place) {
+  for (const phone of [place.internationalPhoneNumber, place.nationalPhoneNumber]) {
+    if (!phone) continue;
+    const number = phone.replace(/[\s().-]/g, '');
+    if (!/^\+?\d{3,15}$/.test(number)) continue;
+    return `<a class="activity-phone" href="tel:${number}" aria-label="Call ${escape(name)} at ${escape(phone)}">Call ${escape(phone)}</a>`;
+  }
+  return '';
 }
 
 function activityWebsite(name, website) {
@@ -1031,16 +1041,17 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
         return;
       }
       list.forEach(([, name, website], index) => {
-        if (website) return;
         const matches = places.filter(place => place.displayName.toLowerCase() === name.toLowerCase());
         if (matches.length === 1) {
+          const link = website ? '' : activityWebsite(name, matches[0].websiteURI);
           curatedActivities.children[index].querySelector('.activity-row-details')
-            .insertAdjacentHTML('beforeend', activityWebsite(name, matches[0].websiteURI));
+            .insertAdjacentHTML('beforeend', link + activityPhone(name, matches[0]));
         }
       });
       googleActivities.innerHTML = `<div class="google-activity-results">
         <p class="google-activity-attribution" translate="no">Google Maps</p>
-        <ul>${places.map(({ id, displayName, formattedAddress, websiteURI, attributions }) => {
+        <ul>${places.map(place => {
+          const { id, displayName, formattedAddress, websiteURI, attributions } = place;
           const mapQuery = `${displayName}, ${formattedAddress || fullName}`;
           const url = id ? googlePlaceMap(id, mapQuery) : maps(mapQuery);
           const plan = `google-place:${id}`;
@@ -1051,6 +1062,7 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
               <a href="${escape(url)}" target="_blank" rel="noopener">${escape(displayName)}</a>
               ${formattedAddress ? `<span>${escape(formattedAddress)}</span>` : ''}
               ${activityWebsite(displayName, websiteURI)}
+              ${activityPhone(displayName, place)}
               ${credits ? `<small>${credits}</small>` : ''}
             </div>
             <div class="activity-row-actions">
