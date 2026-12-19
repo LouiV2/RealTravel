@@ -319,6 +319,9 @@ let displayedPlace;
 
 function showResult(place, scroll = true) {
   displayedPlace = place;
+  const currencyButton = $('#currency-button');
+  currencyButton.dataset.destination = place.name;
+  currencyButton.dataset.country = place.country || '';
   const fullName = [place.name, place.country].filter(Boolean).join(', ');
   const topReviews = [...recordFor(place).reviews]
     .sort((a, b) => b.rating - a.rating)
@@ -933,28 +936,11 @@ function renderJourney(place, { category = 'All', activityQuery = '', mapTarget 
             <p id="share-status" role="status" hidden></p>
           </div>
         </article>
-        <article class="card stack" aria-labelledby="currency-heading">
-          <h3 id="currency-heading">Currency converter</h3>
-          <form id="currency-converter" class="stack">
-            <label>Amount<input name="amount" type="number" min="0" max="1000000000" step="any" value="100" inputmode="decimal" required></label>
-            <div class="currency-pair">
-              <label>From<select name="from" required disabled></select></label>
-              <div class="currency-target"><span>To</span><strong data-currency-target>—</strong></div>
-              <button type="button" name="swap" class="outline currency-swap" aria-label="Swap currencies" aria-pressed="false" title="Swap currencies" disabled>⇄</button>
-            </div>
-            <div class="currency-exchange" role="status">
-              <strong class="currency-result">Finding currencies…</strong>
-              <span class="currency-rate"></span>
-            </div>
-          </form>
-          <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>
-        </article>
         </div>
       </div>
     </div>`;
   setupJourneyWeather(place);
   showJourneyAdvisory(place);
-  setupCurrencyConverter($('#currency-converter'), place);
   const showStreetView = setupStreetView(place);
   const itinerary = $('#my-itinerary');
   const journeyMap = setupJourneyMap(fullName, mapTarget, showStreetView);

@@ -1,17 +1,37 @@
-const currencyPreferenceKey = 'realtravel-home-currency';
-
-async function setupCurrencyConverter(form, place) {
-  const { amount, from, swap } = form.elements;
-  const targetLabel = form.querySelector('[data-currency-target]');
+﻿(() => {
+  const trigger = document.querySelector('#currency-button');
+  const dialog = document.createElement('dialog');
+  dialog.id = 'currency-dialog';
+  dialog.setAttribute('aria-labelledby', 'currency-heading');
+  dialog.innerHTML = `
+    <div class="dialog-heading">
+      <h2 id="currency-heading">Currency converter</h2>
+      <button class="outline" type="button" id="currency-close">Close</button>
+    </div>
+    <form id="currency-converter" class="stack">
+      <label>Amount<input name="amount" type="number" min="0" max="1000000000" step="any" value="100" inputmode="decimal" required autofocus></label>
+      <div class="currency-pair">
+        <label>From<select name="from" disabled></select></label>
+        <label>To<select name="to" disabled></select></label>
+        <button type="button" name="swap" class="outline currency-swap" aria-label="Swap currencies" disabled>⇄</button>
+      </div>
+      <div class="currency-exchange" role="status">
+        <strong class="currency-result"></strong>
+        <span class="currency-rate"></span>
+      </div>
+    </form>
+    <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>`;
+  document.body.append(dialog);
+  const form = dialog.querySelector('form');
+  const { amount, from, to, swap } = form.elements;
   const result = form.querySelector('.currency-result');
   const rateInfo = form.querySelector('.currency-rate');
   const displayNames = new Intl.DisplayNames(navigator.languages, { type: 'currency' });
   const displayDate = new Intl.DateTimeFormat(navigator.languages, { dateStyle: 'medium', timeZone: 'UTC' });
   const formatRate = new Intl.NumberFormat(navigator.languages, { maximumSignificantDigits: 6 });
-  let homeCurrency;
-  let tripCurrency;
-  let reversed = false;
-  let rateRequest;
+  const preference = 'realtravel-home-currency';
+  let lastDestination;
+  let request;
   let reference;
 
   function renderConversion() {
@@ -29,77 +49,91 @@ async function setupCurrencyConverter(form, place) {
   }
 
   async function loadRate() {
-    rateRequest?.abort();
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    const source = from.value;
+    const target = to.value;
     reference = null;
     rateInfo.textContent = '';
-    const [source, target] = reversed ? [tripCurrency, homeCurrency] : [homeCurrency, tripCurrency];
-    from.value = source;
-    from.disabled = reversed;
-    targetLabel.textContent = target || 'Unavailable';
-    swap.disabled = !target;
-    swap.setAttribute('aria-pressed', String(reversed));
-    if (!target) {
-      result.textContent = 'The currency for this trip could not be identified.';
-      return;
-    }
-
-    const request = new AbortController();
-    rateRequest = request;
     result.textContent = 'Getting exchange rate…';
-
     try {
       const query = new URLSearchParams({ from: source, to: target });
-      const response = await fetch(`/api/currency/rate?${query}`, { signal: request.signal });
+      const response = await fetch('/api/currency/rate?' + query, { signal });
       const { rate, date, error } = await response.json();
-      if (!response.ok) throw new Error(error);
-      if (request.signal.aborted || !form.isConnected) return;
+      if (signal.aborted) return;
+      if (!response.ok) {
+        result.textContent = error || 'Exchange rate unavailable.';
+        return;
+      }
       reference = { rate, date, source, target };
       renderConversion();
-    } catch (error) {
-      if (!request.signal.aborted && form.isConnected) {
-        result.textContent = error.message || 'Could not get the exchange rate.';
-      }
+    } catch {
+      if (!signal.aborted) result.textContent = 'Cannot load rates. Check your connection and try again.';
     }
   }
 
-  form.onsubmit = event => {
-    event.preventDefault();
-  };
+  form.onsubmit = event => event.preventDefault();
   amount.oninput = renderConversion;
   from.onchange = () => {
-    homeCurrency = from.value;
     try {
-      localStorage.setItem(currencyPreferenceKey, homeCurrency);
+      localStorage.setItem(preference, from.value);
     } catch {
-      // Conversion still works when browser storage is unavailable.
+      // Manual selection still works without browser storage.
     }
     loadRate();
   };
+  to.onchange = loadRate;
   swap.onclick = () => {
-    reversed = !reversed;
+    [from.value, to.value] = [to.value, from.value];
     loadRate();
   };
 
-  try {
-    const region = new Intl.Locale(navigator.language).region ?? '';
-    const query = new URLSearchParams({ destination: place.name, country: place.country || '', region });
-    const response = await fetch(`/api/currency/defaults?${query}`);
-    if (!response.ok) throw new Error('Currency options unavailable.');
-    const defaults = await response.json();
-    if (!form.isConnected) return;
+  dialog.querySelector('#currency-close').onclick = () => dialog.close();
+  dialog.onclose = () => request?.abort();
+  trigger.onclick = async () => {
+    dialog.showModal();
+    amount.select();
+    const { destination = '', country = '' } = trigger.dataset;
+    if (lastDestination === destination) return loadRate();
 
-    from.replaceChildren(...defaults.currencies.map(code =>
-      new Option(`${code} · ${displayNames.of(code)}`, code)));
-    let saved;
+    request = new AbortController();
+    const { signal } = request;
+    reference = null;
+    from.disabled = to.disabled = swap.disabled = true;
+    from.replaceChildren();
+    to.replaceChildren();
+    lastDestination = undefined;
+    rateInfo.textContent = '';
+    result.textContent = 'Loading currencies…';
     try {
-      saved = localStorage.getItem(currencyPreferenceKey);
+      const query = new URLSearchParams({ region: new Intl.Locale(navigator.language).region || '' });
+      if (destination) {
+        query.set('destination', destination);
+        query.set('country', country);
+      }
+      const response = await fetch('/api/currency/defaults?' + query, { signal });
+      if (!response.ok) throw new Error('Currency options unavailable');
+      const defaults = await response.json();
+      if (signal.aborted) return;
+      for (const code of defaults.currencies) {
+        const label = code + ' · ' + displayNames.of(code);
+        from.add(new Option(label, code));
+        to.add(new Option(label, code));
+      }
+      let saved;
+      try {
+        saved = localStorage.getItem(preference);
+      } catch {
+        // Use the detected default.
+      }
+      from.value = defaults.currencies.includes(saved) ? saved : defaults.from;
+      to.value = defaults.to || (from.value === 'EUR' ? 'USD' : 'EUR');
+      lastDestination = destination;
+      from.disabled = to.disabled = swap.disabled = false;
+      loadRate();
     } catch {
-      // Use the detected default when browser storage is unavailable.
+      if (!signal.aborted) result.textContent = 'Currencies are unavailable. Check your connection and reopen the converter.';
     }
-    homeCurrency = defaults.currencies.includes(saved) ? saved : defaults.from;
-    tripCurrency = defaults.to;
-    loadRate();
-  } catch {
-    if (form.isConnected) result.textContent = 'Currency options are temporarily unavailable.';
-  }
-}
+  };
+})();

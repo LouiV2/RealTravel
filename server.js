@@ -127,6 +127,10 @@ app.get('/api/advisories/destination', async (req, res) => {
 
 app.get('/api/currency/defaults', async (req, res) => {
   const { destination, country = '', region } = req.query;
+  if (destination === undefined && !country) {
+    const defaults = await currencyDefaults('', '', req.get('x-vercel-ip-country'), region);
+    return res.set('Cache-Control', 'private, no-store').json(defaults);
+  }
   if (typeof destination !== 'string' || typeof country !== 'string' ||
       destination.length > 80 || country.length > 80 ||
       !destinationNamePattern.test(destination.trim()) || (country && !destinationNamePattern.test(country.trim()))) {

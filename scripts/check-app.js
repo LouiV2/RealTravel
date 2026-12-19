@@ -113,16 +113,19 @@ async function run(name, profile) {
       await p.waitForSelector('#journey-advisory a', { timeout: 20000 });
       await p.waitForFunction(() => !document.querySelector('#street-view').innerText.includes('Looking for Street View') &&
         !document.querySelector('#google-activities').innerText.includes('Looking up places') &&
-        document.querySelector('.currency-result').innerText.includes('=') &&
         document.querySelector('#journey-weather-content').innerText.includes('°F'), null, { timeout: 25000 });
       await p.waitForSelector('#street-view iframe');
       await p.waitForSelector('#google-activities [data-place-stop]');
       await p.waitForSelector('#journey-advisory strong');
       await p.selectOption('#journey-weather-unit', 'C');
       await p.waitForFunction(() => document.querySelector('#journey-weather-content').innerText.includes('°C'));
+      await press('#currency-button');
+      await p.waitForSelector('#currency-dialog[open] select:enabled');
+      assert.equal(await p.inputValue('#currency-converter [name=to]'), 'JPY');
       await p.fill('#currency-converter input', '25');
       await press('#currency-converter button');
       await p.waitForFunction(() => document.querySelector('.currency-result').innerText.startsWith('JPY'));
+      await press('#currency-close');
       await p.fill('#activity-query', 'ramen');
       await press('#activity-search button');
       await p.waitForSelector('#clear-activity-search');

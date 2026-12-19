@@ -176,6 +176,17 @@ test('defaults to the visitor and destination currencies and keeps visitor defau
   assert.equal(otherDefaults.to, 'KES');
 });
 
+test('currency converter opens without a destination and still rejects malformed input', async () => {
+  const endpoint = base + '/api/currency/defaults';
+  const response = await fetch(endpoint + '?region=GB');
+  const defaults = await response.json();
+  assert.equal(defaults.from, 'GBP');
+  assert.equal(defaults.to, null);
+  assert.ok(defaults.currencies.includes('EUR'));
+  assert.equal((await fetch(endpoint + '?destination=')).status, 400);
+  assert.equal((await fetch(endpoint + '?country=Japan')).status, 400);
+});
+
 test('returns a dated rate and handles invalid or identical currency pairs', async t => {
   const originalFetch = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', (url, options) => {

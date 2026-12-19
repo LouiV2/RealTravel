@@ -18,7 +18,7 @@ function currenciesForRegion(code, date) {
 async function currencyDefaults(destination, country, ipCountry, localeRegion) {
   const today = new Date().toISOString().slice(0, 10);
   let destinationRegion = regions.get(normalize(country || destination));
-  if (!destinationRegion) {
+  if (!destinationRegion && destination) {
     try {
       const place = await findWeatherLocation(destination, country, AbortSignal.timeout(5000));
       destinationRegion = place?.country_code;
