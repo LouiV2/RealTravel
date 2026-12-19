@@ -192,7 +192,7 @@ textarea{min-height:95px;resize:vertical}
 .weather-forecast li{display:grid;grid-template-columns:auto 1fr auto;gap:.5rem;padding:.4rem 0;border-top:1px solid var(--line)}
 .weather-source{font-size:.85rem;color:var(--muted)}
 @media(max-width:700px){
-  .split.journey-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "activities" "street-view" "weather" "itinerary"}
+  .split.journey-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"map" "weather" "street-view" "activities" "itinerary"}
   .journey-details{display:contents}
   .journey-details > article:has(#street-view){grid-area:street-view}
   #things-to-do{grid-area:activities}
