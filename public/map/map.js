@@ -1,5 +1,9 @@
 ﻿const el = id => document.getElementById(id);
-const message = text => { el('message').textContent = text; };
+function message(text, offlineReady = false) {
+  const status = el('message');
+  status.classList.toggle('offline-ready', offlineReady);
+  status.textContent = text;
+}
 const activeMapKey = 'realtravel.activeMap';
 let library = [];
 const ready = navigator.serviceWorker?.register('/map/sw.js')
@@ -444,7 +448,8 @@ async function download(params, label) {
       if (place) openPlace({ ...place, distance: Math.round(map.distance(origin, place.position)) });
       el('map').scrollIntoView({ block: 'nearest' });
     }
-    message(await ready ? 'Ready offline.' : 'Map stored, but offline page access is unavailable.');
+    if (await ready) message('Ready offline.', true);
+    else message('Map stored, but offline page access is unavailable.');
   } catch (error) {
     message(error.name === 'QuotaExceededError' ? 'Not enough browser storage to save this area.'
       : 'Could not download the map. Check your connection and try again.');
