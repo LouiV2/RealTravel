@@ -11,6 +11,12 @@ Tests ran against the public Vercel application on December 19, 2026, using appl
 - For the browser suites, install dependencies as described in [README.md](README.md), install Chrome and run `npx playwright-core install webkit`. Leave the test URL overrides unset. Run `npm run test:app`, `npm run test:map`, then `npm run test:map -- --mobile`. Additional targeted browser checks and HTTP requests are described below. The separate local `npm test` run passed 27 tests and is excluded from the deployed cases.
 - For negative tests of fixed dropdowns, Playwright attempted to select the nonexistent value `NOT_AN_OPTION` and checked that the prior value remained selected. This tests the user interface. Invalid server parameters were submitted separately. Checkboxes and radio buttons expose only their defined states.
 
+## Regression rerun on December 19, 2026
+
+At [ea70d45](https://github.com/LouiV2/RealTravel/tree/ea70d45), all 57 deployed cases passed again across the browser suites, supplemental UI checks and direct HTTP requests. The 27 local tests also passed. No application changes were needed.
+
+The map and Street View loading errors seen during earlier development did not recur. M07 deliberately attempts a refresh while offline. The saved area remained usable, and manual and automatic refreshes succeeded after reconnection. Rejected invalid inputs likewise count as passes when the response matches the expected result.
+
 ## Pages at phone size
 
 Run each row on all three phone profiles. Rotate by exchanging viewport width and height, then restore portrait. Check for horizontal overflow in each orientation.
