@@ -7,7 +7,22 @@ function message(text, offlineReady = false) {
 const activeMapKey = 'realtravel.activeMap';
 let library = [];
 const ready = navigator.serviceWorker?.register('/map/sw.js')
-  .then(() => navigator.serviceWorker.ready).catch(() => false);
+  .then(registration => {
+    // The site-wide currency worker may already be ready before the map is installed.
+    if (registration.active) return true;
+    const worker = registration.installing || registration.waiting;
+    if (!worker) return false;
+    return new Promise(resolve => {
+      function check() {
+        if (worker.state === 'activated' || worker.state === 'redundant') {
+          worker.removeEventListener('statechange', check);
+          resolve(worker.state === 'activated');
+        }
+      }
+      worker.addEventListener('statechange', check);
+      check();
+    });
+  }).catch(() => false);
 let saved, map, markers, busy = false;
 const textNode = text => document.createTextNode(text);
 let watchId, current, dot, origin, accuracy;

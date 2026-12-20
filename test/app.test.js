@@ -504,3 +504,21 @@ test('destination suggestions support prefixes, accents and spelling corrections
     assert.equal((await (await search(JSON.stringify({ destination }))).json()).name, destination);
   }
 });
+
+test('offline currency table accepts only dated positive USD quotes and handles upstream errors', async t => {
+  const original = globalThis.fetch;
+  let available = true;
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    if (url !== 'https://api.frankfurter.dev/v2/rates?base=USD') return original(url, options);
+    const row = { base: 'USD', quote: 'EUR', rate: 0.9, date: '2026-12-18' };
+    return Promise.resolve(Response.json(available ? [
+      row, { ...row, quote: 'GBP', rate: -1 }, { ...row, quote: 'JPY', base: 'CAD' },
+      { ...row, quote: 'THB', date: 'bad' }
+    ] : []));
+  });
+  const url = base + '/api/currency/rates';
+  assert.deepEqual(await (await fetch(url)).json(), { EUR: { rate: 0.9, date: '2026-12-18' } });
+  assert.equal((await fetch(url + '?bad=1')).status, 400);
+  available = false;
+  assert.equal((await fetch(url)).status, 503);
+});

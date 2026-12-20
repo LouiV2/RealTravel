@@ -47,4 +47,20 @@ async function exchangeRate(from, to) {
   return { rate, date };
 }
 
-module.exports = { currencyDefaults, exchangeRate };
+async function exchangeTable() {
+  const response = await fetch('https://api.frankfurter.dev/v2/rates?base=USD', {
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error('Exchange rate provider unavailable');
+  const rates = {};
+  for (const { base, quote, rate, date } of await response.json()) {
+    if (base === 'USD' && /^[A-Z]{3}$/.test(quote) && quote !== 'USD' &&
+        Number.isFinite(rate) && rate > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))) {
+      rates[quote] = { rate, date };
+    }
+  }
+  if (!Object.keys(rates).length) throw new Error('Empty exchange rates');
+  return rates;
+}
+
+module.exports = { currencyDefaults, exchangeRate, exchangeTable };

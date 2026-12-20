@@ -2,7 +2,7 @@ const express = require('express');
 const path = require('node:path');
 const { destinations } = require('./destinations');
 const { findWeatherLocation, getWeather } = require('./weather');
-const { currencyDefaults, exchangeRate } = require('./currency');
+const { currencyDefaults, exchangeRate, exchangeTable } = require('./currency');
 
 const app = express();
 app.disable('x-powered-by');
@@ -138,6 +138,16 @@ app.get('/api/currency/defaults', async (req, res) => {
   }
   const defaults = await currencyDefaults(destination.trim(), country.trim(), req.get('x-vercel-ip-country'), region);
   res.set('Cache-Control', 'private, no-store').json(defaults);
+});
+
+app.get('/api/currency/rates', async (req, res) => {
+  if (Object.keys(req.query).length) return res.status(400).json({ error: 'No parameters expected.' });
+  try {
+    const rates = await exchangeTable();
+    res.set('Cache-Control', 'public, max-age=300, s-maxage=3600').json(rates);
+  } catch {
+    res.status(503).json({ error: 'Exchange rates are temporarily unavailable.' });
+  }
 });
 
 app.get('/api/currency/rate', async (req, res) => {

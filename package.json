@@ -6,6 +6,7 @@
     "start": "node server.js",
     "test": "node --test",
     "test:map": "node scripts/check-map.js",
+    "test:currency": "node scripts/check-currency.js",
     "test:app": "node scripts/check-app.js"
   },
   "engines": {

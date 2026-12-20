@@ -175,6 +175,8 @@ textarea{min-height:95px;resize:vertical}
 .currency-exchange{display:grid;gap:.3rem;padding:.75rem 1rem;border:1px solid var(--line);border-radius:8px;background:#f5f7ef;overflow-wrap:anywhere}
 .currency-rate{color:var(--muted);font-size:.875rem}
 .currency-rate:empty{display:none}
+.currency-status{color:var(--green);font-size:.9rem;font-weight:700}
+.currency-status:empty{display:none}
 .currency-source{margin:0}
 .currency-source{font-size:.85rem;color:var(--muted)}
 .itinerary-stops{display:grid;gap:.65rem;margin:0;padding-inline-start:1.4rem}

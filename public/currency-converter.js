@@ -18,6 +18,7 @@
       <div class="currency-exchange" role="status">
         <strong class="currency-result"></strong>
         <span class="currency-rate"></span>
+        <span class="currency-status"></span>
       </div>
     </form>
     <p class="currency-source">Reference rates from <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter</a>.</p>`;
@@ -30,13 +31,48 @@
   const displayDate = new Intl.DateTimeFormat(navigator.languages, { dateStyle: 'medium', timeZone: 'UTC' });
   const formatRate = new Intl.NumberFormat(navigator.languages, { maximumSignificantDigits: 6 });
   const preference = 'realtravel-home-currency';
+  const status = dialog.querySelector('.currency-status');
+  const storageKey = 'realtravel.currency.v1';
+  let snapshot = {};
+  try {
+    snapshot = JSON.parse(localStorage.getItem(storageKey)) || {};
+  } catch { /* Storage may be disabled. */ }
+  let persisted = true;
+  let refreshing;
+  let failed = false;
   let lastDestination;
-  let request;
-  let reference;
+  let selection;
+  let pairRequest;
+
+  function save() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(snapshot));
+      persisted = true;
+    } catch {
+      persisted = false;
+    }
+  }
 
   function renderConversion() {
-    if (!reference) return;
-    const { rate, date, source, target } = reference;
+    const source = from.value;
+    const target = to.value;
+    if (!source || !target) return;
+    const offline = !navigator.onLine;
+    const state = offline ? 'Offline · Using saved rates' : failed ? 'Update failed · Using saved rates'
+      : refreshing ? 'Checking for updated rates…' : '';
+    status.textContent = persisted ? state : 'Device storage unavailable. Rates are only available in this tab.';
+    rateInfo.textContent = '';
+    const quote = code => code === 'USD' ? { rate: 1 } : snapshot.rates?.[code];
+    const a = quote(source);
+    const b = quote(target);
+    const pair = (!a || !b) && snapshot.pairs?.[source + target];
+    const rate = source === target ? 1 : pair?.rate ?? (b?.rate / a?.rate);
+    if (!Number.isFinite(rate) || rate <= 0) {
+      status.textContent = '';
+      result.textContent = offline ? 'No saved rate for this pair. Reconnect to update rates.'
+        : refreshing || pairRequest ? 'Getting exchange rate…' : 'Rate unavailable. Try another currency or reconnect.';
+      return;
+    }
     const format = (number, currency) => new Intl.NumberFormat(navigator.languages, {
       style: 'currency', currency, currencyDisplay: 'code'
     }).format(number);
@@ -44,68 +80,97 @@
     result.textContent = amount.validity.valid && Number.isFinite(value)
       ? `${format(value, source)} = ${format(value * rate, target)}`
       : 'Enter a valid amount to convert.';
-    const rateLabel = `1 ${source} = ${formatRate.format(rate)} ${target}`;
-    rateInfo.textContent = date ? `${rateLabel} · Rate dated ${displayDate.format(new Date(date))}` : rateLabel;
+    const dates = pair ? [pair.date] : [a?.date, b?.date];
+    const labels = [...new Set(dates.filter(Boolean))].map(date => displayDate.format(new Date(date)));
+    rateInfo.textContent = `1 ${source} = ${formatRate.format(rate)} ${target}`;
+    if (source !== target && labels.length) rateInfo.textContent += ' · ' + labels.join(' / ');
+    if (source === target) status.textContent = '';
   }
 
-  async function loadRate() {
-    request?.abort();
-    request = new AbortController();
-    const { signal } = request;
+  function updatePair() {
+    pairRequest?.abort();
+    pairRequest = null;
     const source = from.value;
     const target = to.value;
-    reference = null;
-    rateInfo.textContent = '';
-    result.textContent = 'Getting exchange rate…';
-    try {
+    // Both quotes share USD as their base. A missing quote can still have a direct rate.
+    if (source && target && source !== target && !refreshing && navigator.onLine &&
+        [source, target].some(code => code !== 'USD' && !snapshot.rates?.[code])) {
+      const controller = new AbortController();
+      pairRequest = controller;
       const query = new URLSearchParams({ from: source, to: target });
-      const response = await fetch('/api/currency/rate?' + query, { signal });
-      const { rate, date, error } = await response.json();
-      if (signal.aborted) return;
-      if (!response.ok) {
-        result.textContent = error || 'Exchange rate unavailable.';
-        return;
-      }
-      reference = { rate, date, source, target };
-      renderConversion();
-    } catch {
-      if (!signal.aborted) result.textContent = 'Cannot load rates. Check your connection and try again.';
+      fetch('/api/currency/rate?' + query, { signal: controller.signal })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          if (!controller.signal.aborted && data?.rate > 0) {
+            snapshot.pairs ??= {};
+            snapshot.pairs[source + target] = data;
+            snapshot.pairs[target + source] = { rate: 1 / data.rate, date: data.date };
+            save();
+          }
+        })
+        .catch(() => { /* The unavailable message is rendered below. */ })
+        .finally(() => {
+          if (pairRequest === controller) {
+            pairRequest = null;
+            renderConversion();
+          }
+        });
     }
+    renderConversion();
   }
 
-  form.onsubmit = event => event.preventDefault();
-  amount.oninput = renderConversion;
-  from.onchange = () => {
-    try {
-      localStorage.setItem(preference, from.value);
-    } catch {
-      // Manual selection still works without browser storage.
+  function refreshRates() {
+    if (!navigator.onLine || refreshing) return;
+    refreshing = fetch('/api/currency/rates', { cache: 'no-cache', signal: AbortSignal.timeout(12000) })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const rates = await response.json();
+        if (!Object.keys(rates).length) throw new Error();
+        snapshot.rates = { ...snapshot.rates, ...rates };
+        snapshot.updated = Date.now();
+        failed = false;
+        save();
+      })
+      .catch(() => { failed = true; })
+      .finally(() => {
+        refreshing = null;
+        if (dialog.open) updatePair();
+      });
+  }
+
+  function populate(defaults, destination) {
+    for (const select of [from, to]) {
+      select.replaceChildren(...defaults.currencies.map(code =>
+        new Option(code + ' · ' + displayNames.of(code), code)));
+      select.disabled = false;
     }
-    loadRate();
-  };
-  to.onchange = loadRate;
-  swap.onclick = () => {
-    [from.value, to.value] = [to.value, from.value];
-    loadRate();
-  };
+    let saved;
+    try { saved = localStorage.getItem(preference); } catch { /* Use the regional default. */ }
+    from.value = defaults.currencies.includes(saved) ? saved : defaults.from;
+    to.value = defaults.to || (from.value === 'EUR' ? 'USD' : 'EUR');
+    lastDestination = destination;
+    swap.disabled = false;
+    updatePair();
+  }
 
-  dialog.querySelector('#currency-close').onclick = () => dialog.close();
-  dialog.onclose = () => request?.abort();
-  trigger.onclick = async () => {
-    dialog.showModal();
-    amount.select();
+  async function openConverter() {
     const { destination = '', country = '' } = trigger.dataset;
-    if (lastDestination === destination) return loadRate();
-
-    request = new AbortController();
-    const { signal } = request;
-    reference = null;
+    refreshRates();
+    if (lastDestination === destination) return updatePair();
     from.disabled = to.disabled = swap.disabled = true;
-    from.replaceChildren();
-    to.replaceChildren();
-    lastDestination = undefined;
-    rateInfo.textContent = '';
     result.textContent = 'Loading currencies…';
+    rateInfo.textContent = status.textContent = '';
+    const fallback = snapshot.defaults || (snapshot.rates && {
+      currencies: ['USD', ...Object.keys(snapshot.rates)].sort(), from: 'USD'
+    });
+    if (fallback && ((!destination && snapshot.defaults) || !navigator.onLine)) populate(fallback, destination);
+    if (!navigator.onLine) {
+      if (!fallback) result.textContent = 'Connect once to download currencies for offline use.';
+      return;
+    }
+    selection?.abort();
+    selection = new AbortController();
+    const { signal } = selection;
     try {
       const query = new URLSearchParams({ region: new Intl.Locale(navigator.language).region || '' });
       if (destination) {
@@ -113,27 +178,52 @@
         query.set('country', country);
       }
       const response = await fetch('/api/currency/defaults?' + query, { signal });
-      if (!response.ok) throw new Error('Currency options unavailable');
+      if (!response.ok) throw new Error();
       const defaults = await response.json();
       if (signal.aborted) return;
-      for (const code of defaults.currencies) {
-        const label = code + ' · ' + displayNames.of(code);
-        from.add(new Option(label, code));
-        to.add(new Option(label, code));
-      }
-      let saved;
-      try {
-        saved = localStorage.getItem(preference);
-      } catch {
-        // Use the detected default.
-      }
-      from.value = defaults.currencies.includes(saved) ? saved : defaults.from;
-      to.value = defaults.to || (from.value === 'EUR' ? 'USD' : 'EUR');
-      lastDestination = destination;
-      from.disabled = to.disabled = swap.disabled = false;
-      loadRate();
+      snapshot.defaults = { ...defaults, to: null };
+      save();
+      if (lastDestination !== destination) populate(defaults, destination);
     } catch {
-      if (!signal.aborted) result.textContent = 'Currencies are unavailable. Check your connection and reopen the converter.';
+      if (signal.aborted) return;
+      if (fallback && lastDestination === destination) return;
+      if (fallback) populate(fallback, destination);
+      else result.textContent = 'Currency options unavailable. Reconnect and try again.';
     }
+  }
+
+  form.onsubmit = event => event.preventDefault();
+  amount.oninput = renderConversion;
+  from.onchange = () => {
+    try { localStorage.setItem(preference, from.value); } catch { /* Optional preference. */ }
+    updatePair();
   };
+  to.onchange = updatePair;
+  swap.onclick = () => {
+    [from.value, to.value] = [to.value, from.value];
+    updatePair();
+  };
+  dialog.querySelector('#currency-close').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    selection?.abort();
+    pairRequest?.abort();
+  };
+  trigger.onclick = () => {
+    dialog.showModal();
+    amount.select();
+    openConverter();
+  };
+  window.addEventListener('offline', renderConversion);
+  window.addEventListener('online', () => {
+    if (dialog.open) openConverter();
+    else refreshRates();
+  });
+  function refreshIfDue() {
+    if (!document.hidden && (!snapshot.updated || Date.now() - snapshot.updated >= 3600000)) refreshRates();
+  }
+  document.addEventListener('visibilitychange', refreshIfDue);
+  setInterval(refreshIfDue, 3600000);
+  refreshIfDue();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/currency-sw.js').catch(() => {});
+  if (document.body.hasAttribute('data-offline-converter')) trigger.click();
 })();
